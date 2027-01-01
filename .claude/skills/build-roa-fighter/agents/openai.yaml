@@ -1,4 +1,14 @@
 interface:
-  display_name: "Rivals Workshop Fighter Builder"
-  short_description: "Turn ideas into Rivals 1 Workshop fighter prototypes"
-  default_prompt: "Use $build-roa-fighter to build a Rivals Workshop fighter from a quick idea."
+  display_name: Rivals Workshop Fighter Builder
+  short_description: Build fighters, stages, skins and modes for Rivals 1
+  default_prompt: Use $build-roa-fighter to build a Rivals Workshop fighter from a
+    quick idea.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

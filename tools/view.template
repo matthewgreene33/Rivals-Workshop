@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivals 1 · Frame desk</title>
+<style>
+*{box-sizing:border-box}body{max-width:1230px;margin:auto;padding:36px 4%;background:#0e1820;color:#e3edf3;font:15px/1.45 system-ui}h1{font-size:clamp(28px,5vw,50px);margin:4px 0;letter-spacing:-.04em}h2{font-size:19px;margin:0 0 10px}small,summary,a{color:#7aebc9}small{letter-spacing:.12em;font-weight:700}p{color:#b4c4d2;margin:6px 0 16px}main{display:grid;grid-template-columns:1fr 1.1fr;gap:16px}section{border:1px solid #324554;border-radius:14px;padding:20px;background:#162530;min-width:0}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:16px}label{font-size:13px;display:grid;gap:5px;color:#b4c4d2}select{background:#203744;color:white;border:1px solid #415767;border-radius:7px;padding:9px;font:inherit;font-size:15px;max-width:100%}b{color:#ffd590}strong{color:white}#rows button{font:inherit;color:#ecf2fa;background:transparent;border:0;border-bottom:1px solid #2b414f;width:100%;display:grid;grid-template-columns:114px 1fr 34px;align-items:center;text-align:left;padding:6px 0;cursor:pointer}#rows button:hover{background:#253c4c}#rows i{height:8px;background:#6cdabc;border-radius:2px}#rows .picked i{background:#ffca74}#rows strong{text-align:right}#summary{font-variant-numeric:tabular-nums;font-size:17px;margin-bottom:12px}.note{color:#ffcb83}summary{cursor:pointer;padding:8px 0}details{border-top:1px solid #334958;padding-bottom:6px}dl{display:grid;grid-template-columns:minmax(65px,28%) 1fr;margin:5px 0;gap:6px;font-size:14px}dt{color:#93abba;overflow-wrap:anywhere}input{font:inherit;color:white;background:#0e1820;padding:8px;width:100%;min-width:0;border:1px solid #486074;border-radius:6px}.tweak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.mix{padding:14px;border-radius:9px;background:#0c1923;margin-bottom:18px}.mix p{margin:4px 0;font-size:14px}.mix output{font-variant-numeric:tabular-nums;color:#93f9d5}dd{margin:0;overflow-wrap:anywhere}footer{margin-top:22px;font-size:13px;color:#b4c4d2}.cardhead{font-size:13px;color:#a4bbcb}button:focus-visible{outline:2px solid #ffca74}
+@media(max-width:830px){main{display:flex;flex-direction:column}body{padding:18px 4%}section{padding:15px}.controls>*{flex:1 1 130px}label{min-width:0}}
+</style>
+<small>RIVALS OF AETHER 1 &nbsp; / &nbsp; WORKSHOP</small>
+<h1>Frame desk</h1>
+<p>Compare one value per fighter, then inspect the individual hits underneath each move. All times are in game frames. 60 frames = 1 second.</p>
+<div class="controls"><label>Compare input<select id="slot"></select></label><label>Measure<select id="metric"></select></label>
+<label>Cast data<select id="archive"><option value="0">Selected patch checks</option><option value="1">Academy 2.1.5.6</option></select></label></div>
+<main><section><h2 id="title"></h2><div id="summary"></div><div id="rows"></div><p id="missing"></p><p id="notes" class="note"></p>
+<details><summary>How to read the numbers</summary>Startup counts the frames before the first active frame. Comparisons use the opening part of the first listed variant. A loop, charging sequence or follow-up can differ. For endlag, landing and first actionable frame (FAF), a single shared number is required among reported parts of that variant. Missing, inconsistent and conditional values can reduce coverage. The hit and whiff columns share a single unqualified value when the source lists only one. FAF is the source’s reported value, typically on whiff.</details></section>
+<section><h2>Compare two references</h2><p>Select a bar to set A. The detailed rows show the original Academy snapshot throughout.</p>
+<div class="mix"><b>A startup + B endlag</b>
+<p>First listed variants. Uses the selected data version and endlag condition. Adjust by signed frames. Enter active time only for a single uninterrupted hit.</p>
+<label>Endlag condition<select id="condition"><option value="hit">Hit</option><option value="whiff">Whiff</option></select></label>
+<div class="tweak">
+<label>Startup ±<input id="ds" type="number" step="1" value="0"></label>
+<label>Active<input id="active" type="number" step="1" min="1" placeholder="Open"></label>
+<label>Endlag ±<input id="de" type="number" step="1" value="0"></label>
+</div><output aria-live="polite" id="mix"></output>
+<p>Excludes hitstop, landing, charge, cancels and extra whiff penalties. Use the detail rows for ambiguous moves.</p></div>
+<div id="a"></div><hr style="border:0;border-top:1px solid #455565;margin:18px 0"><div id="b"></div></section></main>
+<footer>Numeric data from <a href="https://rivals.academy/library/">Rivals Academy · Sector 7-G</a> (2.1.5.6). <a href="https://rivalsofaether.com/rivals-of-aether-balance-patch-2-1-6-0/">Patch 2.1.6.0</a> changes Hodan’s forward tilt. Selected later checks are partial. Confirm the target version and any conditional timings in Practice. This offline tool contains no match recordings.</footer>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id),slots=data.slots,cast=data.cast;
+function node(parent,tag,txt){let e=document.createElement(tag);e.textContent=txt;parent.appendChild(e);return e}
+function fill(sel,items,value){for(const [k,label] of Object.entries(items))sel.add(new Option(label,k));sel.value=value}
+const metrics=['Startup','Endlag · hit','Endlag · whiff','Landing · hit','Landing · whiff','FAF'];
+fill($('slot'),slots,'ftilt');fill($('metric'),Object.fromEntries(data.metrics.map((v,i)=>[v,metrics[i]])),'startup');
+const display=x=>x==null?'Unlisted':Array.isArray(x)?x.map(display).join(' / '):typeof x==='object'?Object.entries(x).map(([k,v])=>k+' '+display(v)).join(' · '):String(x);
+function values(parent,obj){let dl=node(parent,'dl','');for(let [k,v] of Object.entries(obj)){if(k==='part')continue;node(dl,'dt',k);node(dl,'dd',display(v))}}
+function panel(id,who,move){
+ const p=$(id),head=node(p,'div','');head.className='controls';
+ let l=node(head,'label',id.toUpperCase()+' · Fighter'),fighter=node(l,'select','');fill(fighter,Object.fromEntries(Object.entries(cast).map(([k,v])=>[k,v.name])),who);
+ l=node(head,'label','Input');let input=node(l,'select','');fill(input,slots,move);
+ const content=node(p,'div','');
+ function show(){
+ let k=fighter.value,m=input.value,d=cast[k];content.replaceChildren();
+ let warn=data.notes[k+'-'+m];if(warn)node(content,'p',warn).className='note';
+ node(content,'a','Academy · '+d.name+' ↗').href='https://rivals.academy/library/'+k+'/';
+ if(!d.moves[m])node(content,'p','No data for this slot.');
+ for(let [i,v] of (d.moves[m]||[]).entries()){
+ node(content,'p',v.variant||slots[m]+' · '+(i+1)).className='cardhead';
+ for(let [j,h] of v.parts.entries()){
+ let det=node(content,'details','');det.open=i===0&&j===0;
+ node(det,'summary',h.part||'Part '+(j+1));values(det,h)
+ }}
+ let stats=node(content,'details','');node(stats,'summary','Movement, hurtboxes and traits');values(stats,d.stats);values(stats,d.hurtbox);values(stats,d.traits);
+ if(id==='a') draw();else calculate();
+ }
+ fighter.onchange=input.onchange=show;return {show,fighter,input};
+}
+const a=panel('a','wrastor','fstrong'),b=panel('b','etalus','nspecial');
+function calculate(){
+ const r=data.results[$('archive').value],out=$('mix');
+ const s=r[a.input.value].startup.rows[cast[a.fighter.value].name];
+ const e=r[b.input.value]['endlag.'+$('condition').value].rows[cast[b.fighter.value].name];
+ if(s==null||e==null){out.textContent='No single comparable value for '+(s==null?'A startup':'B endlag')+'. Inspect the parts below.';return}
+ const S=s+Number($('ds').value),E=e+Number($('de').value),raw=$('active').value,A=Number(raw);
+ if(![S,E,A].every(Number.isSafeInteger)||S<0||E<0||(raw!==''&&A<1)){
+   out.textContent='Use whole frames, nonnegative timings and at least one active frame.';return
+ }
+ out.textContent='Startup '+S+' · first active '+(S+1)+' · endlag '+E+(raw===''?' · total open':' · total '+(S+A+E)+' · FAF '+(S+A+E+1));
+}
+for(const id of ['condition','ds','de','active'])$(id).oninput=calculate;
+function draw(){
+ calculate();
+ let m=$('slot').value,z=$('metric'),r=data.results[$('archive').value][m][z.value];
+ $('title').textContent=slots[m]+' / '+z.selectedOptions[0].text;
+ $('summary').textContent=r.coverage?'Mean '+Number(r.mean.toFixed(2))+'  ·  Median '+r.median+'  ·  '+r.coverage+'/18':'No comparable values';
+ $('rows').replaceChildren();let top=Math.max(1,...Object.values(r.rows));
+ for(let [name,n] of Object.entries(r.rows)){
+ let k=Object.keys(cast).find(k=>cast[k].name===name),btn=node($('rows'),'button',name);
+ if(k===a.fighter.value&&a.input.value===m)btn.className='picked';
+ node(btn,'i','').style.width=(100*n/top)+'%';node(btn,'strong',n);btn.onclick=()=>{a.fighter.value=k;a.input.value=m;a.show()}
+ }
+ $('missing').textContent=r.excluded.length?'Excluded · '+r.excluded.join(', '):'All 18 fighters represented.';
+ $('notes').textContent=r.cautions.join(' ');
+}
+for(let id of ['slot','metric','archive'])$(id).onchange=draw;a.show();b.show();
+</script></html>

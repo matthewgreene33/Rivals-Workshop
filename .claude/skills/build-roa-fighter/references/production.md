@@ -36,7 +36,7 @@ For each approved move, track its action, purpose, timing, contact shape, vulner
 
 ### Simple grid contract
 
-Only render a simple grid when the creator requested that behavior or explicitly authorized technical prototyping. One normal physical hit, one rounded rectangle, group and priority 1, no scaling on hitpause. Three windows use consecutive pose ranges. Up special applies a negative vertical speed and ends in pratfall. Strong charge follows window one. Specials share ground and air art. Landing frames apply to aerials only. Taunt has no damage box. Review these assumptions before applying. For any mismatch, write a custom grid. Do not silently use a simple strike as a substitute.
+Only render a simple grid when the creator requested that behavior or explicitly authorized technical prototyping. One normal physical hit, one rounded rectangle, group and priority 1, no scaling on hitpause. Three windows use consecutive pose ranges. Up special applies a negative vertical speed and ends in pratfall. Strong charge follows window one. Specials share ground and air art. Landing frames apply to aerials only. Taunt has no damage box. Review these assumptions before applying. For additional windows, multihits and projectiles use grid mode per grids.md. For dynamic behavior write reviewed custom scripts. Do not silently use a simple strike as a substitute.
 
 - Set mode to simple and record action. Supply timing and poses as three counts each. Window and hitbox numbers start at 1. Pose indexes and the within-window creation frame begin at 0. Window 2 creates the hitbox at its start and its lifetime matches that window. Nominal total excludes hitpause, holds, interrupts and landing.
 - Use box [X,Y,width,height], damage, angle, base, growth, pause, landing and velocity [X,Y]. Nonzero speed components are set on the first frame of window 2. Zero components leave momentum alone. For a grounded move use 0 for inapplicable landing. For taunt use zero for unused numeric combat fields and four zeros in box. Timing and art still apply.
@@ -79,7 +79,7 @@ Record the creator's target before making changes. Hold version, stage, position
 | Does recovery meet the target? | Return distance with and without a jump, interruptible frames | Initial speed, gravity, duration, final state |
 | Is a move visually fair? | Earliest visible cue vs actual contact, missed hits | Pose timing, mask, origin, hitbox bounds |
 
-Compare like-for-like moves using recorded observations and dated community data. Change one approved parameter per revision. Save before and after values and retest the exact scenario plus one neighboring scenario. Roll back regressions. Do not equate a few wins with balance.
+Compare like-for-like moves using frame-data.md, recorded observations and dated community data. Change one approved parameter per revision. Save before and after values and retest the exact scenario plus one neighboring scenario. Roll back regressions. Do not equate a few wins with balance.
 
 ## 9 · Release review
 

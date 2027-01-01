@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 import re
-import struct
+import workshop as ws
 import sys
 
 SLOTS = """jab dattack ftilt utilt dtilt nair fair bair uair dair fstrong ustrong
@@ -59,9 +59,12 @@ def validate(d):
     require(set(d["moves"])==set(SLOTS),"Keep all 18 move keys. Use custom or inherit to skip generation.")
     for slot,m in d["moves"].items():
         require(isinstance(m,dict),slot+" move fields")
-        require(m["mode"] in ("undecided","simple","inherit","custom"),slot+" mode")
+        require(m["mode"] in ("undecided","simple","inherit","custom","grid"),slot+" mode")
         for k in ("role","action","response"):
             require(isinstance(m[k],str),slot+" "+k)
+        if m["mode"]=="grid":
+            require(m['action'].strip(),slot+" needs an approved action")
+            ws.compile_grid(slot,m)
         if m["mode"]!="simple":
             continue
         require(bool(m["action"].strip()),slot+" needs an approved action")
@@ -125,11 +128,23 @@ def read_plan(p):
     return d
 
 def build(p,out):
+    if (p/"mod.json").exists():
+        require(not (p/"fighter.json").exists(),"Ambiguous project")
+        d=json.loads((p/"mod.json").read_text(encoding="utf-8-sig"))
+        files,art=ws.compile_item(d,SLOTS)
+        files["snapshot.json"]=json.dumps(d,indent=2,ensure_ascii=False)
+        fresh(out)
+        for k,s in files.items():write(out/k,s)
+        table(out/"art.csv",art)
+        print("Draft fragments only",out)
+        return
     d=read_plan(p)
     fresh(out)
+    write(out/"snapshot.json",json.dumps(d,indent=2,ensure_ascii=False))
     lines=[f'# {d["name"]}',d["idea"],'Game plan · '+d["loop"],'Weakness · '+d["weakness"],
            'Silhouette · '+d["silhouette"],'## Moves','Numbers reflect recorded parameters. A custom or inherited row is a design target only. Timing lists startup, active and recovery in game frames.']
     frames=[["slot","mode","startup","active","recovery","nominal_total","damage","angle","base","growth","landing","poses"]]
+    timeline=[["input","event","index","first_game_frame","last_game_frame_inclusive","first_pose_zero_based","last_pose_zero_based","condition"]]
     art=[["layer","basename","frames or size","task"]]
     for name,(w,h) in UI.items():
         art.append(["root",name+".png",f"{w}x{h}","16:9 recommended size" if name=="preview" else "UI"])
@@ -137,12 +152,38 @@ def build(p,out):
         art.extend([group,n,"match source","record origin and verify in Practice"] for n in names)
     for slot in SLOTS:
         m=d["moves"][slot]
+        if m["mode"]=="grid":
+            code,n,total=ws.compile_grid(slot,m)
+            starts=[]
+            cursor=1
+            for index,row in enumerate(m['grid']['windows'],1):
+                starts.append(cursor)
+                end=cursor+row['AG_WINDOW_LENGTH']-1
+                pose=row['AG_WINDOW_ANIM_FRAME_START']
+                timeline.append([slot,'window',index,cursor,end,pose,pose+row['AG_WINDOW_ANIM_FRAMES']-1,'nominal'])
+                cursor=end+1
+            for index,row in enumerate(m['grid']['boxes'],1):
+                start=starts[row['HG_WINDOW']-1]+row['HG_WINDOW_CREATION_FRAME']
+                timeline.append([slot,'projectile' if row['HG_HITBOX_TYPE']==2 else 'physical',index,start,start+row['HG_LIFETIME']-1,'','','scheduled lifetime'])
+            write(out/"attacks"/(slot+".gml"),code)
+            lines.extend([f'### {slot} · grid',m['action'],m['response']])
+            frames.append([slot,"grid","","","",total,"","","","","",n])
+            for suffix in ("","_hurt"):
+                art.append(["sprites",f"{slot}{suffix}_strip{n}.png",n,"verify window ranges"])
+            continue
         if m["mode"]!="simple":
             lines.extend([f'### {slot} · {m["mode"]}',m["role"],m["action"],m["response"]])
             frames.append([slot,m["mode"]]+[""]*10)
             art.append([m["mode"],slot,"","await direction" if m["mode"]=="undecided" else "review manually"])
             continue
         a,b,c=m["timing"]
+        cursor=1
+        pose=0
+        for index,(length,count) in enumerate(zip(m['timing'],m['poses']),1):
+            timeline.append([slot,'window',index,cursor,cursor+length-1,pose,pose+count-1,'nominal'])
+            cursor+=length
+            pose+=count
+        if slot!='taunt':timeline.append([slot,'physical',1,a+1,a+b,'','','scheduled lifetime'])
         n=sum(m["poses"])
         frames.append([slot,m["mode"],a,b,c,a+b+c,m["damage"],m["angle"],m["base"],m["growth"],m["landing"],n])
         lines.extend([f'### {slot} · {m["role"]} ({m["mode"]})',m["action"] or "Action undecided.",
@@ -155,8 +196,9 @@ def build(p,out):
     if any(v is not None for v in d["stats"].values()):
         write(out/"movement.gml","// Merge into scripts/init.gml after checking existing assignments.\n"+"\n".join(f'{k} = {d["stats"][k]};' for k in STATS if d["stats"][k] is not None))
     table(out/"frames.csv",frames)
+    table(out/"timeline.csv",timeline)
     table(out/"art.csv",art)
-    count=sum(m["mode"]=="simple" for m in d["moves"].values())
+    count=sum(m["mode"] in ("simple","grid") for m in d["moves"].values())
     print(f"{count} grid drafts in {out}. No runtime assets copied. This folder is not a playable item.")
 
 def config(folder):
@@ -165,75 +207,16 @@ def config(folder):
         cfg.read_file(f)
     section=next((cfg[s] for s in cfg.sections() if s.lower()=="general"),None)
     require(section is not None,"Expected a [general] character config. Check the template.")
-    require(section.get("type","").strip('" ' )=="0","Expected type 0")
     return section
 
-def png(p):
-    with p.open("rb") as f:
-        header=f.read(24)
-    require(len(header)==24 and header[:8]==b"\x89PNG\r\n\x1a\n" and header[12:16]==b"IHDR",f"invalid PNG header {p}")
-    w,h=struct.unpack(">II",header[16:])
-    require(w and h,f"zero dimension {p}")
-    return w,h
-
-def check(folder):
-    errors=[]
-    warnings=[]
-    section=config(folder)
-    if not section.get("name","").strip('" '):
-        errors.append("Missing character name")
-    if section.get("url","").strip('" '):
-        warnings.append("Existing item ID. Clear for a new item. Confirm ownership for an update.")
-    if section.get("finished","").strip('" ')=="1":
-        warnings.append("Finished tag set. Review before release.")
-    for f in ("scripts/init.gml","scripts/load.gml","scripts/attacks","sprites"):
-        if not (folder/f).exists():
-            warnings.append("Review missing "+f)
-    for p in (folder/"scripts").rglob("*.gml"):
-        if not p.read_bytes().removeprefix(b"\xef\xbb\xbf").strip():
-            errors.append(f"Empty script {p.name}")
-    for name,dim in UI.items():
-        p=folder/(name+".png")
-        if not p.is_file():
-            warnings.append("Missing UI "+p.name)
-        else:
-            w,h=png(p)
-            if (w*9!=h*16 if name=="preview" else (w,h)!=dim):
-                errors.append(f"{name} has {w}x{h}. Check {dim} or preview aspect ratio.")
-    strips={}
-    for p in (folder/"sprites").glob("*.png"):
-        w,h=png(p)
-        m=re.fullmatch(r"(.+)_strip(\d+)",p.stem)
-        if "_strip" in p.stem and not m:
-            errors.append("Malformed strip suffix "+p.name)
-        key,n=(m[1],int(m[2])) if m else (p.stem,1)
-        if n<1 or w%n:
-            errors.append("Invalid strip count "+p.name)
-            continue
-        if key in strips:
-            errors.append("Duplicate sprite "+key)
-        strips[key]=(n,w//n,h)
-    for slot in SLOTS:
-        if slot not in strips:
-            warnings.append("Check sprite mapping for "+slot)
-        elif strips.get(slot+"_hurt")!=strips[slot]:
-            warnings.append("Review matching hurt strip for "+slot)
-        if not (folder/"scripts"/"attacks"/(slot+".gml")).is_file():
-            warnings.append("Check script mapping for "+slot)
-    for p in (folder/"sounds").glob("*"):
-        if p.is_file() and p.suffix.lower()!=".ogg":
-            warnings.append("Check custom sound "+p.name)
-    for level,issues in (("ERROR",errors),("REVIEW",warnings)):
-        for issue in issues:
-            print(level,issue)
-    print(f"{len(errors)} errors, {len(warnings)} review items. Structural checks only.")
-    return len(errors)
+def check(folder,kind="fighter",strict=False,project=None):
+    return ws.inspect_item(folder,config(folder),kind,UI,SLOTS,strict,project)
 
 def create(p,d):
     validate(d)
     fresh(p)
     write(p/"fighter.json",json.dumps(d,indent=2,ensure_ascii=False))
-    write(p/"art-direction.md", "# Art direction\n\n## Creator instructions\n\n## Approved references and palette\n\n## Pose list and origins\n\n## Open decisions\n")
+    write(p/"art-direction.md", "# Art direction\n\nDefault · Rivals 1 unless the creator specifies otherwise.\n\n## Creator instructions\n\n## Approved references and palette\n\n## Pose list and origins\n\n## Open decisions\n")
     write(p/"progress.md",f"""# {d['name']} · session handoff
 
 {d['idea']}
@@ -276,18 +259,34 @@ def main():
     new.add_argument("project",type=Path)
     new.add_argument("--name",default="Untitled")
     new.add_argument("--idea",required=True)
+    new.add_argument("--kind",choices=["fighter",*ws.MAPS],default="fighter")
     gen=sub.add_parser("build")
     gen.add_argument("project",type=Path)
     gen.add_argument("out",type=Path)
     ck=sub.add_parser("check")
     ck.add_argument("folder",type=Path)
+    ck.add_argument("--kind",choices=["auto","fighter","skin","stage","buddy","mode"],default="auto")
+    ck.add_argument("--strict",action="store_true")
+    ck.add_argument("--project",type=Path)
+    diff=sub.add_parser("diff")
+    diff.add_argument("old",type=Path)
+    diff.add_argument("new",type=Path)
     args=ap.parse_args()
     if args.command=="new":
-        create(args.project,plan(args.name,args.idea))
+        if args.kind=="fighter":create(args.project,plan(args.name,args.idea))
+        else:ws.new_item(args.project,args.kind,args.name,args.idea,write,table,fresh)
+    elif args.command=="diff":
+        one,two=[json.loads((p/"snapshot.json").read_text(encoding="utf8")) for p in (args.old,args.new)]
+        def report(x,y,k):
+            if x==y:return
+            if isinstance(x,dict) and isinstance(y,dict):
+                for label in sorted(set(x)|set(y)):report(x.get(label),y.get(label),k+"."+label)
+            else:print(k.lstrip("."),json.dumps(x,ensure_ascii=False),"->",json.dumps(y,ensure_ascii=False))
+        report(one,two,"")
     elif args.command=="build":
         build(args.project,args.out)
     elif args.command=="check":
-        return int(bool(check(args.folder)))
+        return int(bool(check(args.folder,args.kind,args.strict,read_plan(args.project) if args.project else None)))
     return 0
 
 if __name__=="__main__":

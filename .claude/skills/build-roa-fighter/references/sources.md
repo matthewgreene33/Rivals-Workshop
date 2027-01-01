@@ -13,7 +13,7 @@ Use the **official manual** for identifiers, **patch notes** for changes and **c
 
 ## Official manual
 
-All 27 entries of the [manual](https://rivalsofaether.com/workshop/) in order. Direct links avoid the old www/workshop redirects. The site still labels the manual beta. Sections 1.4–1.6 are here for context.
+All 27 entries of the [manual](https://rivalsofaether.com/workshop/) in order. Direct links avoid the old www/workshop redirects. The site still labels the manual beta. See items.md for the workflows in sections 1.4–1.6.
 
 | § | Reference | When to open |
 |---|---|---|
@@ -59,6 +59,7 @@ These are selected additions and compatibility notes. Historical announcements a
 
 | Version | What to check |
 |---|---|
+| [2.1.9.0 and hotfix](https://steamcommunity.com/app/383980/announcements/) | Stage update_end.gml, CSS guards, draw order, solid platform behavior, will_die_from_kb, trigger_hit_shockwave, set_kill_bg and buffered reverse forward tilt. Confirm the target build. |
 | [2.1.8.0 and hotfix](https://rivalsofaether.com/rivals-update-2-1-8-0-a-lot-to-unpack/) | Player pre_update.gml, set_state.gml and ignore_camera |
 | [2.1.7.3](https://rivalsofaether.com/rivals-of-aether-balance-patch-2-1-7-3/) | Palette crash fix |
 | [2.1.6.4](https://rivalsofaether.com/patch-2-1-6-4-the-one-that-revamps-practice-mode/) | Workshop save states unsupported in that Practice update |
@@ -87,6 +88,13 @@ Work down one row at a time. Videos are indexed using their creator descriptions
 | Review examples | [DarkDakurai and VVizard series materials](https://github.com/DarkDakurai/RoA-Tutorial-Series), [Menace13 and contributors](https://github.com/Menace13/RoA-Workshop-Templates), [community wiki](https://rivalswsmanual.miraheze.org/) | Check lesson availability and reuse terms. The wiki is linked by the developers but was inaccessible during review. |
 | Check balance | [Workshop frame data sheet](https://docs.google.com/spreadsheets/d/17jr81iEImv84DsjorBlCSu6SYxGEyUXO1aeAvE6EFqs/edit) and the stats sheet above | Match by move purpose, measure a punish and record the build date. Do not treat archived numbers as current. |
 | Polish | Hyuponia’s [palette generator](https://cl-9a.github.io/RoAColorsGmlHelper/), Aether’s Workshop [color lesson](https://www.youtube.com/watch?v=qo4hmRbW8lQ), [animation fundamentals](https://www.youtube.com/watch?v=uDqjIdI4bF4) | Inspect a mirror match, movement silhouettes and alternate colors in motion. |
+
+### More resources by task
+
+- VVizard · [setup](https://www.youtube.com/watch?v=zKuZ_f5F82A), [attack scripting](https://www.youtube.com/watch?v=Wfc8wD6B168) and [upload](https://www.youtube.com/watch?v=grLL0ry83RU).
+- PK King544 · [stages](https://www.youtube.com/watch?v=4e4BiE4787w). Tubb · [skins](https://www.youtube.com/watch?v=sXoGzL0RA4E). See [item workflows](items.md) for the full character template list.
+- [Rivals Academy](https://rivals.academy/library/) and [data sources and conventions](frame-data.md) for main cast comparisons. The separate Workshop data sheet covers community fighters.
+- [RivalsLib art references](art.md) and [PixelFX workflow](effects.md) cover the character look and effects respectively.
 
 ## Official function directory
 

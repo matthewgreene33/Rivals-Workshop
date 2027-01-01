@@ -4,3 +4,5 @@ __pycache__/
 projects/
 builds/
 working-copies/
+vendor/pixelfx/records/
+vendor/pixelfx/sheets/

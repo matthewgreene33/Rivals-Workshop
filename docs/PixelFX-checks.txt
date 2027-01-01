@@ -1,0 +1,18 @@
+warn  explosions/nuke
+      slow: 4.2 ms a frame
+warn  ice/frost-breath
+      slow: 4.0 ms a frame
+warn  lightning/storm-cloud
+      slow: 4.1 ms a frame
+warn  transitions/diamond-wipe
+      slow: 4.1 ms a frame
+warn  weather/clouds
+      slow: 4.3 ms a frame
+warn  weather/falling-leaves
+      slow: 5.2 ms a frame
+warn  weather/god-rays
+      slow: 5.6 ms a frame
+warn  weather/storm
+      slow: 4.7 ms a frame
+
+244 effects: 244 pass, 0 fail, 8 with warnings

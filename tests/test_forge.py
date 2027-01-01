@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import struct
+import zlib
 import sys
 import tempfile
 import unittest
@@ -92,13 +93,18 @@ class ToolTests(unittest.TestCase):
 
     def test_header_checks(self):
         def header(w,h):
-            return b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR'+struct.pack(">II",w,h)
+            def chunk(tag,data):
+                return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+            return (bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+
+                    chunk(b'IDAT',zlib.compress(bytes((4*w+1)*h)))+chunk(b'IEND',b''))
         f.write(self.p/'config.ini','[general]\ntype="0"\nname="Test"\nurl="123"')
         f.write(self.p/'scripts/init.gml','// test')
         (self.p/'sprites').mkdir()
         strip=self.p/'sprites/jab_strip3.png'
         strip.write_bytes(header(96,20))
         self.assertEqual(f.check(self.p),0)
+        strip.write_bytes(header(96,20)[:-1])
+        self.assertEqual(f.check(self.p),1)
         strip.write_bytes(header(97,20))
         (self.p/'scripts/init.gml').write_text(' ')
         (self.p/'hud.png').write_bytes(header(30,30))

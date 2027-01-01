@@ -1,55 +1,51 @@
-# Rivals Workshop · Fighter Builder
+# Rivals Workshop Builder · v2
 
-A creator-directed workflow for **Rivals of Aether 1 on Steam**. Start with a few words. The assistant keeps your decisions, prepares the files you ask for, and tracks tests. It waits for you to request creative help. New project files contain no invented moves, stats or art.
+A portable project for creating **original Rivals of Aether 1 Workshop content**. Fighters are the main workflow. The same project can track a stage, rule set, buddy, costume or palette. The assistant records your brief, waits for your creative decisions and handles requested technical work. It offers suggestions or artwork only when invited. The Rivals 1 look is the default for requested character art until you specify another style.
 
 ## Start here
 
-**ChatGPT** — Invoke `@build-roa-fighter` with your idea. For a walkthrough, ask for one technical step at a time. If the skill is unavailable in a particular chat, provide the project instructions and the relevant files from this folder.
+- **ChatGPT** — Use `@build-roa-fighter` with your brief or a frame question. In a chat without that installation, share the [instructions](.claude/skills/build-roa-fighter/SKILL.md) and relevant files. A runtime with file access is needed to run tools.
+- **Claude Code** — Extract the archive, open the folder containing CLAUDE.md and invoke `/build-roa-fighter`. Use `/pixelfx` for an explicit effects task. Keep the hidden .claude directory when moving the project. Other Claude clients can read the same instructions manually.
+- **Either** — Ask for a walkthrough when you want one neutral step at a time. Switch assistants with the whole project folder including the progress log, current design JSON, art direction, assets, scripts, credits, trials and last tested build. There is no automatic cross-app memory.
+- **Offline** — Open [Frame Desk](docs/Rivals-Frame-Desk.html) in a browser. Pick a move and metric, select a bar to set A and choose B separately. The calculator takes A's startup and B's endlag. Signed adjustments affect only the calculation. Leave active time blank until it is known. The detailed records stay on the historical baseline.
 
-**Claude Code** — Open the extracted repository as your project and invoke `/build-roa-fighter`. The project skill is in [.claude/skills/build-roa-fighter](.claude/skills/build-roa-fighter/SKILL.md). See [Claude Code’s skill documentation](https://code.claude.com/docs/en/skills). The assistant needs local file access to run the utilities. Other Claude clients can use the same instructions and files manually.
+## Workbench
 
-**Switch assistants** — Take the entire fighter project with you. Include progress.md, fighter.json, art-direction.md, credits.csv, trials.csv, original art, approved scripts and last tested revision. Attach or open the current folder in the other environment. Neither assistant automatically sees changes made elsewhere.
-
-## Where things live
-
-| Need | Open |
+| Task | Guide or tool |
 |---|---|
-| Step-by-step workflow | [Production guide](.claude/skills/build-roa-fighter/references/production.md) |
-| Art handoff, sprites and hurtboxes | [Art process](.claude/skills/build-roa-fighter/references/art.md) |
-| Manual, patch changes, creator guides and API | [Sourcebook](.claude/skills/build-roa-fighter/references/sources.md) |
-| Assemble equal-size PNG poses and masks locally | [Strip Studio](.claude/skills/build-roa-fighter/assets/strip-studio.html) |
-| Project creation, grid drafts and structural checks | [Python utility](.claude/skills/build-roa-fighter/scripts/forge.py) |
+| Fighter from brief through local test and release | [Production order](.claude/skills/build-roa-fighter/references/production.md) |
+| Main cast comparisons and version notes | [Frame data](.claude/skills/build-roa-fighter/references/frame-data.md) |
+| Sprite scale, outlines, light, colors and contact | [Illustrated guide](docs/Rivals-1-Art-Guide.pdf) · [Art handoff](.claude/skills/build-roa-fighter/references/art.md) |
+| Pack and overlay equal-canvas frames | [Strip Studio](.claude/skills/build-roa-fighter/assets/strip-studio.html) |
+| Multihits, timed boxes and projectiles | [Grid implementation](.claude/skills/build-roa-fighter/references/grids.md) |
+| Costumes, palettes, stage editor, modes and buddies | [Item workflows and 18 skin template links](.claude/skills/build-roa-fighter/references/items.md) |
+| 244 premade effects and authoring | [Integration](.claude/skills/build-roa-fighter/references/effects.md) · [Catalog](vendor/pixelfx/docs/CATALOG.md) · [Authoring](vendor/pixelfx/docs/AUTHORING.md) |
+| Official manual, API, patches and community lessons | [Sourcebook](.claude/skills/build-roa-fighter/references/sources.md) |
+| Scope and verification | [Release checks](docs/Checks.md) |
 
-## How the work progresses
+## Repeated builds
 
-1. Record the idea exactly. Keep unmade decisions open.
-2. Track approved visual direction and move inputs.
-3. Verify a local base character with the game.
-4. Check movement, a single strike and the matching vulnerability mask.
-5. Test recovery and any special mechanic.
-6. Integrate approved moves in groups.
-7. Finish animation, UI, colors, audio, CPU and credits.
-8. Compare recorded playtests, changing one approved value per revision.
-9. Review a clean candidate before any explicit upload request.
-
-The full workflow can begin away from the gaming PC. Testing requires a local Steam installation. When a test is blocked, keep its status visible. Do not call a draft playable based on the static checks.
-
-## Optional command line
-
-The assistant can perform these steps. Python 3.10+ needs no external packages. Run from the repository root. On Windows, substitute `py -3` if appropriate. Replace the quoted text with the creator's words.
+Your assistant can do this. Python 3.10+ uses its standard library. The effects tools require Node 18+. Run from this directory. On Windows use py -3 if needed. The effects commands below are technical examples.
 
 ```sh
-python .claude/skills/build-roa-fighter/scripts/forge.py new projects/001 --idea "Your exact idea"
+python .claude/skills/build-roa-fighter/scripts/frames.py rank "forward tilt"
+python .claude/skills/build-roa-fighter/scripts/frames.py mix Wrastor "forward smash" Etalus "neutral B"
+python .claude/skills/build-roa-fighter/scripts/forge.py new projects/001 --idea "Your exact brief"
 python .claude/skills/build-roa-fighter/scripts/forge.py build projects/001 builds/001-r1
-python .claude/skills/build-roa-fighter/scripts/forge.py check "path/to/working-character"
+python .claude/skills/build-roa-fighter/scripts/forge.py build projects/001 builds/001-r2
+python .claude/skills/build-roa-fighter/scripts/forge.py diff builds/001-r1 builds/001-r2
+python .claude/skills/build-roa-fighter/scripts/forge.py check "path/to/working-fighter" --project projects/001
+node .claude/skills/build-roa-fighter/scripts/fx.mjs list frost
+node .claude/skills/build-roa-fighter/scripts/fx.mjs export fire/torch builds/torch fx_torch
 ```
 
-The first command creates a blank record with 17 attack slots and taunt. The second writes a move ledger, timing table and asset checklist. It emits GML only for specified movement stats and complete simple attack definitions. Existing destinations are protected, so use a fresh revision folder each time. The third reads a conventional character folder without editing it. It checks config, key paths, empty scripts, root PNG dimensions, strip divisibility, matching attack masks and sound extensions. Header checks cannot detect all corrupt images.
+1. Start with a fresh folder. Add `--kind stage`, `mode`, `skin`, `palette` or `buddy` to the new command for a different item. Record decisions in fighter.json or mod.json. Keep hand-edited files under your own version control. The sample projects, builds and working-copies directories are ignored by default.
+2. For fighters, map approved art and mechanics to the 17 combat inputs and taunt. Verify an authorized local base. Prototype movement, first strike and masks, then recovery and the signature interaction. Build remaining approved moves in small groups. Inspect moves.md, frames.csv, timeline.csv, art.csv and generated GML. Finish UI, color, audio and CPU. Change one parameter per balance pass.
+3. Build each revision in a new directory. For other items review the generated checklist, settings and fragments. Merge only reviewed changes into a working copy. The stage editor owns geometry. Custom mechanics, win rules and assets require their own implementation.
+4. Check the actual item folder. Use --strict to count warnings. Reproduce playtests in the target game. Complete a clean release check and record evidence. The tools do not upload anything. No game files or runtime character templates are distributed.
 
-Read the simple grid contract before integration. Advanced mechanics require custom scripting. No runtime template, game files, art, music or third-party guide copies are included. The official template and examples are linked in the sourcebook. Keep authoring work and original licensed material outside the folder submitted to Steam.
+## Provenance
 
-## Maintaining the project
+Numeric and categorical fighter facts come from [Rivals Academy and Sector 7-G](https://rivals.academy/library/) via [their data](https://github.com/blair-c/rivals.academy/tree/main/data/rivals). Baseline 2.1.5.6 with selected patch checks. These are community measurements. Verify contested and current-build behavior in Practice.
 
-Use `python -m unittest discover -s tests -v` for the Python suite. Use `node tests/studio.cjs` for the offline JavaScript layout checks. The latter uses a simulated browser interface. Manually verify real PNG loads and downloads in a modern browser. Test data is synthetic.
-
-For updates, compare the official manual contents and patch archives against the sourcebook. Check each identifier against its page and the target game build. Record discrepancies and build numbers in the project log. Keep new files private until you have reviewed rights and chosen to publish. Local projects and generated builds are ignored by default, so back them up separately.
+The [PixelFX snapshot](https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826) includes its effect library, runtime, authoring skill, guides, CLI and renderer under the [MIT license](vendor/pixelfx/LICENSE) from Patch and Hugo Duprez. The upstream gallery site, web server, marketing materials and repository history are omitted. The vendor README describes that full upstream project. For this offline copy use the commands above. Assets ship as readable source and render locally. Keep the license and attribution with derivatives.
