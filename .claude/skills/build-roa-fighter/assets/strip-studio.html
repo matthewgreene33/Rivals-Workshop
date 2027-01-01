@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strip Studio · Rivals Workshop</title>
+<style>
+*{box-sizing:border-box}body{background:#10151e;color:#e9edf5;margin:auto;padding:32px 5%;max-width:1120px;font:15px/1.5 system-ui}
+h1{font-size:34px;letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 12px}
+p{color:#b6c2d5;margin:8px 0 16px}small,#msg{color:#8ee4c9}section{background:#1a2231;padding:20px;border-radius:16px;border:1px solid #354056;margin:14px 0}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(275px,1fr);gap:14px}
+input,button,select{border:1px solid #425168;background:#263247;color:inherit;padding:9px;border-radius:8px;font:inherit;max-width:100%}
+input[type=number]{width:76px}input[type=text]{width:124px}button{cursor:pointer;font-weight:600}button:hover{border-color:#8ee4c9}
+button:disabled{opacity:.4;cursor:default}.save{background:#94efd3;color:#121b23}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}#display{image-rendering:pixelated;display:block;width:100%;max-height:58vh;object-fit:contain}
+#screen{background:repeating-conic-gradient(#2b3447 0 25%,#212a3b 0 50%) 0 0/24px 24px;border-radius:8px;overflow:hidden}
+pre,#order{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#bac8df}label{display:grid;gap:4px;font-size:13px}
+@media(max-width:710px){main{display:block}body{padding:20px 4%}}
+</style>
+<small>RIVALS OF AETHER 1 &nbsp; / &nbsp; ART WORKBENCH</small>
+<h1>Strip Studio</h1>
+<p>Combine equal-size transparent PNG poses in filename order. Files stay on this device. Use separate frames, numbered 01, 02, 03.</p>
+<section>
+<div class="row"><label>Sprite name<input id="name" type="text" value="jab"></label>
+<label>Pose PNGs<input id="poses" type="file" multiple accept="image/png"></label>
+<label>Optional hand-drawn hurt masks<input id="masks" type="file" multiple accept="image/png"></label></div>
+<div id="msg" role="status">Load poses to begin. Changing poses clears previous masks.</div><div id="order"></div></section>
+<main><section>
+<h2>Review at the origin</h2><div id="screen"><canvas width="128" height="112" id="display"></canvas></div>
+<div class="row"><button id="prev">←</button><button id="play">Play</button><button id="next">→</button><span id="frame">0 / 0</span><label>Poses/sec<input id="fps" type="number" min="1" max="30" value="6"></label></div>
+<div class="row"><label>Origin X<input id="x" type="number" value="64"></label><label>Origin Y<input id="y" type="number" value="104"></label>
+<label><span><input type="checkbox" id="onion"> Previous pose</span></label><label><span><input type="checkbox" id="mask" checked> Hurt mask</span></label></div>
+<p>Orange guides mark the origin. Check foot drift and mask coverage. Playback uses even pose timing. Match actual windows in Practice.</p>
+</section><section>
+<h2>Export for the sprites folder</h2>
+<p>Supply one mask per pose in the same order. Paint vulnerable body parts solid on a transparent canvas. Exclude trails and other effects.</p>
+<div class="row"><button class="save" id="art" disabled>Save pose strip</button><button id="hurt" disabled>Save mask strip</button></div>
+<h2>Origin calls for load.gml</h2><pre id="gml">Waiting for poses</pre>
+<p>Adjust the origin to the planted foot line. Replace any conflicting calls in the working copy. These guides and overlays stay out of exported strips.</p>
+</section></main>
+<script>
+const el=id=>document.getElementById(id), cv=el('display'), ctx=cv.getContext('2d');
+let poses=[], masks=[], pos=0, timer=null, revision=0;
+function base(){return el('name').value.trim()}
+function paint(){
+ const ok=/^[a-z][a-z0-9_]*$/.test(base())&&!/_strip\d+$/.test(base());
+ el('art').disabled=!ok||!poses.length;el('hurt').disabled=!ok||!masks.length;
+ if(!poses.length){el('gml').textContent="Waiting for poses";el('frame').textContent='0 / 0';ctx.clearRect(0,0,cv.width,cv.height);return}
+ const x=Math.round(Number(el('x').value)),y=Math.round(Number(el('y').value));
+ ctx.clearRect(0,0,cv.width,cv.height);
+ if(el('onion').checked){ctx.globalAlpha=.24;ctx.drawImage(poses[(pos+poses.length-1)%poses.length].img,0,0)}
+ ctx.globalAlpha=1;ctx.drawImage(poses[pos].img,0,0);
+ if(masks.length&&el('mask').checked){ctx.globalAlpha=.5;ctx.drawImage(masks[pos].img,0,0)}
+ ctx.globalAlpha=.9;ctx.fillStyle='#ffae59';ctx.fillRect(x,0,1,cv.height);ctx.fillRect(0,y,cv.width,1);ctx.globalAlpha=1;
+ el('frame').textContent=(pos+1)+' / '+poses.length;
+ el('gml').textContent=ok?(masks.length?['','_hurt']:['']).map(s=>'sprite_change_offset("'+base()+s+'", '+x+', '+y+');').join('\n'):'Use a lowercase identifier without a strip suffix.';
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent="Play"}
+function step(n){if(poses.length){pos=(pos+n+poses.length)%poses.length;paint()}}
+async function read(isMask){
+ stop();let rev=++revision;
+ if(!isMask){poses=[];pos=0;el('masks').value='';el('order').textContent=''}
+ masks=[];paint();
+ try{
+ const files=Array.from(el(isMask?'masks':'poses').files).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+ if(!files.length)return;
+ if(isMask&&files.length!==poses.length)throw Error('Use as many masks as poses.');
+ const frames=[];
+ for(const file of files){
+ if(file.type!=='image/png')throw Error('Choose PNG files.');
+ const img=await createImageBitmap(file);
+ if(rev!==revision)return;
+ const ref=isMask?poses[0]:frames[0];
+ if(ref&&(ref.img.width!==img.width||ref.img.height!==img.height))throw Error('Canvas size mismatch in '+file.name);
+ if(img.width*files.length>16384||img.height>4096||img.width*img.height*files.length>24000000)throw Error('Too large for this preview tool.');
+ frames.push({img,name:file.name});
+ }
+ if(isMask)masks=frames;else{
+ poses=frames;cv.width=frames[0].img.width;cv.height=frames[0].img.height;
+ el('x').value=Math.floor(cv.width/2);el('y').value=cv.height-1;
+ }
+ el('msg').textContent=poses.length+' poses · '+cv.width+' × '+cv.height+' px each · '+masks.length+' masks';
+ paint();
+ }catch(e){if(rev===revision)el('msg').textContent=e.message}
+ finally{if(rev===revision)el('order').textContent=poses.map((p,i)=>p.name+(masks.length?' + '+masks[i].name:'')).join('   /   ')}
+}
+function save(frames,suffix){
+ const c=document.createElement('canvas');c.width=cv.width*frames.length;c.height=cv.height;
+ const g=c.getContext('2d');frames.forEach((f,i)=>g.drawImage(f.img,i*cv.width,0));
+ const a=document.createElement('a');a.download=base()+suffix+'_strip'+frames.length+'.png';a.href=c.toDataURL('image/png');a.click()
+}
+el('poses').onchange=()=>read(false);el('masks').onchange=()=>read(true);
+el('prev').onclick=()=>{stop();step(-1)};el('next').onclick=()=>{stop();step(1)};
+el('play').onclick=()=>{if(timer)stop();else if(poses.length){timer=setInterval(()=>step(1),1000/Math.min(30,Math.max(1,+el('fps').value)));el('play').textContent='Pause'}};
+el('fps').oninput=stop;for(const id of ['x','y','onion','mask','name'])el(id).oninput=paint;
+el('art').onclick=()=>save(poses,'');el('hurt').onclick=()=>save(masks,'_hurt');paint();
+</script></html>
