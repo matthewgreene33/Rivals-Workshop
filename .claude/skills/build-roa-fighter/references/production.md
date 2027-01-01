@@ -22,7 +22,7 @@ For each approved move, track its action, purpose, timing, contact shape, vulner
 
 ## 3 · Establish a working copy
 
-- Use §1.1 to locate an authorized extracted template. Keep the original intact. Inspect existing scripts and helper conventions first. Avoid mixing template-only helpers with the vanilla Workshop dialect.
+- With no template, `studio.mjs fighter` generates a complete original folder per studio.md. Otherwise use §1.1 to locate an authorized extracted template. Keep the original intact. Inspect existing scripts and helper conventions first. Avoid mixing template-only helpers with the vanilla Workshop dialect.
 - The Steam subscription cache is under steamapps/workshop/content/383980. Build in a distinct folder at %LOCALAPPDATA%\RivalsofAether\workshop\PROJECT on Windows. Place config.ini directly inside PROJECT. Keep original layered art, logs and backups elsewhere. Never edit the subscription cache.
 - Preserve the working template’s config syntax. In [general] check type="0", the approved name, description, version, author, background and info pages. For a new item clear url, set finished="0" during development and clear inherited contest or special-format tags. For an authorized update preserve the correct numeric ID. Never borrow another item's ID. See §1.2.
 - Test the unmodified base first. Enable Workshop in the match settings, select the local cog entry in Practice, press Ctrl+8 for errors, then use F5 after an identifiable change. Confirm the correct local version loaded. Record the game build and first error verbatim. If local access is absent, mark the baseline pending.

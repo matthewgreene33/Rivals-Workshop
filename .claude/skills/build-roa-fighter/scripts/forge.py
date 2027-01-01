@@ -13,6 +13,11 @@ SLOTS = """jab dattack ftilt utilt dtilt nair fair bair uair dair fstrong ustron
 dstrong nspecial fspecial uspecial dspecial taunt""".split()
 AIR = set("nair fair bair uair dair".split())
 STATS = "dash_speed air_max_speed jump_speed gravity_speed max_fall knockback_adj".split()
+# Optional movement values from the manual's player variables page. Fighter Studio edits them.
+MORE_STATS = """walk_speed walk_accel initial_dash_speed initial_dash_time dash_turn_time dash_turn_accel dash_stop_time
+ground_friction short_hop_speed djump_speed max_djumps max_jump_hsp walljump_hsp walljump_vsp air_accel air_friction fast_fall
+air_dodge_speed hitstun_grav roll_forward_max techroll_speed land_time prat_land_time prat_fall_accel wave_land_time wave_friction""".split()
+ZERO_OK = {"max_djumps","wave_friction"}
 UI = dict(charselect=(102,72),hud=(48,32),hurt=(48,32),icon=(15,15),
           offscreen=(34,34),portrait=(350,350),preview=(960,540),result_small=(79,31))
 POSES = """idle walk walkturn jump jumpstart walljump doublejump airdodge plat dash
@@ -55,7 +60,7 @@ def validate(d):
         require(isinstance(d[key],str),key+" must be text")
     require(d["name"].strip() and d["idea"].strip(),"Give a name and an idea")
     require(isinstance(d["stats"],dict) and isinstance(d["moves"],dict),"Expected stats and moves objects")
-    require(set(d["stats"])==set(STATS) and all(n is None or (num(n) and n>0) for n in d["stats"].values()),"Check movement fields")
+    require(set(STATS)<=set(d["stats"])<=set(STATS+MORE_STATS) and all(n is None or (num(n) and (n>0 or (n==0 and k in ZERO_OK))) for k,n in d["stats"].items()),"Check movement fields")
     require(set(d["moves"])==set(SLOTS),"Keep all 18 move keys. Use custom or inherit to skip generation.")
     for slot,m in d["moves"].items():
         require(isinstance(m,dict),slot+" move fields")
@@ -167,6 +172,8 @@ def build(p,out):
                 timeline.append([slot,'projectile' if row['HG_HITBOX_TYPE']==2 else 'physical',index,start,start+row['HG_LIFETIME']-1,'','','scheduled lifetime'])
             write(out/"attacks"/(slot+".gml"),code)
             lines.extend([f'### {slot} · grid',m['action'],m['response']])
+            if m['grid'].get('chain'):lines.append('Combo · stops after window '+', '.join(map(str,m['grid']['chain']))+' unless attack is pressed again. Fighter Studio writes the matching attack_update.gml.')
+            for name in sorted({v['effect'] for b in m['grid']['boxes'] for v in b.values() if isinstance(v,dict) and 'effect' in v}):lines.append(f'Effect · needs vfx_{name} = hit_fx_create(sprite_get("{name}"), LENGTH); in init.gml. Fighter Studio writes it.')
             frames.append([slot,"grid","","","",total,"","","","","",n])
             for suffix in ("","_hurt"):
                 art.append(["sprites",f"{slot}{suffix}_strip{n}.png",n,"verify window ranges"])
@@ -194,7 +201,7 @@ def build(p,out):
             art.append(["sprites",f"{slot}{suffix}_strip{n}.png",n,job])
     write(out/"moves.md","\n\n".join(lines))
     if any(v is not None for v in d["stats"].values()):
-        write(out/"movement.gml","// Merge into scripts/init.gml after checking existing assignments.\n"+"\n".join(f'{k} = {d["stats"][k]};' for k in STATS if d["stats"][k] is not None))
+        write(out/"movement.gml","// Merge into scripts/init.gml after checking existing assignments.\n"+"\n".join(f'{k} = {d["stats"][k]};' for k in STATS+MORE_STATS if d["stats"].get(k) is not None))
     table(out/"frames.csv",frames)
     table(out/"timeline.csv",timeline)
     table(out/"art.csv",art)

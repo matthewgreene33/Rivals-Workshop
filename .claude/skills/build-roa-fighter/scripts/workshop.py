@@ -25,21 +25,24 @@ def arg(v):
     if isnum(v):return str(v)
     if isinstance(v,dict) and len(v)==1:
         k,x=next(iter(v.items()))
-        if k in ['sprite','sound']:return f'{k}_get("{sprite(x)}")'
+        if k in ['sprite','sound','asset']:return f'{k}_get("{sprite(x)}")'
+        if k=='effect':return 'vfx_'+sprite(x)
     raise ValueError('Use a finite number or a sprite/sound identifier')
 def emit(what,slot,row,idx=None):
     need(isinstance(row,dict) and set(row)<=set(INDEX[what]),'Unknown or misplaced '+what+' field')
     for k,v in row.items():
         if isnum(v):continue
-        expected='sound' if k in ('HG_HIT_SFX','AG_WINDOW_SFX') else 'sprite' if k.endswith('_SPRITE') or k=='HG_PROJECTILE_MASK' else None
-        need(expected and isinstance(v,dict) and set(v)=={expected}, 'Wrong value type for '+k)
+        expected='sound' if k in ('HG_HIT_SFX','AG_WINDOW_SFX') else 'sprite' if k.endswith('_SPRITE') or k=='HG_PROJECTILE_MASK' else 'effect' if k in ('HG_VISUAL_EFFECT','HG_PROJECTILE_DESTROY_EFFECT') else None
+        need(expected and isinstance(v,dict) and set(v) in ([{'sound'},{'asset'}] if expected=='sound' else [{expected}]), 'Wrong value type for '+k)
     where='' if idx is None else str(idx)+', '
     return [f'set_{what}_value(AT_{slot.upper()}, {where}{k}, {arg(v)});' for k,v in row.items()]
 def compile_grid(slot,m):
     g=m['grid']
-    need(set(g)=={'attack','windows','boxes'},slot+' expects attack, windows and boxes')
+    need(set(g)-{'chain'}=={'attack','windows','boxes'},slot+' expects attack, windows and boxes')
     a,w,h=g['attack'],g['windows'],g['boxes']
     need(isinstance(w,list) and w and isinstance(h,list),'Use ordered windows and boxes')
+    chain=g.get('chain',[])
+    need(isinstance(chain,list) and all(integer(n,1,len(w)-1) for n in chain) and chain==sorted(set(chain)),'Combo stops must be rising window numbers before the last')
     need('AG_NUM_WINDOWS' not in a and integer(a['AG_CATEGORY'],0,2),'Window count is automatic. Check category')
     for key in ['AG_SPRITE','AG_HURTBOX_SPRITE']:
         need(a[key]=={'sprite':slot+('_hurt' if 'HURT' in key else '')},'Use matching slot and hurt sprites')
