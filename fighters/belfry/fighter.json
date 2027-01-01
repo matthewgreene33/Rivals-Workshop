@@ -75,8 +75,8 @@
             "HG_HITBOX_GROUP": 1,
             "HG_DAMAGE": 3,
             "HG_ANGLE": 361,
-            "HG_BASE_KNOCKBACK": 0,
-            "HG_KNOCKBACK_SCALING": 0,
+            "HG_BASE_KNOCKBACK": 8,
+            "HG_KNOCKBACK_SCALING": 0.55,
             "HG_BASE_HITPAUSE": 0,
             "HG_HITPAUSE_SCALING": 0
           }
