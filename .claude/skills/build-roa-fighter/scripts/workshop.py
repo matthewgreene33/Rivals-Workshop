@@ -26,12 +26,13 @@ def arg(v):
     if isinstance(v,dict) and len(v)==1:
         k,x=next(iter(v.items()))
         if k in ['sprite','sound','asset']:return f'{k}_get("{sprite(x)}")'
+        if k=='effect':return 'vfx_'+sprite(x)
     raise ValueError('Use a finite number or a sprite/sound identifier')
 def emit(what,slot,row,idx=None):
     need(isinstance(row,dict) and set(row)<=set(INDEX[what]),'Unknown or misplaced '+what+' field')
     for k,v in row.items():
         if isnum(v):continue
-        expected='sound' if k in ('HG_HIT_SFX','AG_WINDOW_SFX') else 'sprite' if k.endswith('_SPRITE') or k=='HG_PROJECTILE_MASK' else None
+        expected='sound' if k in ('HG_HIT_SFX','AG_WINDOW_SFX') else 'sprite' if k.endswith('_SPRITE') or k=='HG_PROJECTILE_MASK' else 'effect' if k in ('HG_VISUAL_EFFECT','HG_PROJECTILE_DESTROY_EFFECT') else None
         need(expected and isinstance(v,dict) and set(v) in ([{'sound'},{'asset'}] if expected=='sound' else [{expected}]), 'Wrong value type for '+k)
     where='' if idx is None else str(idx)+', '
     return [f'set_{what}_value(AT_{slot.upper()}, {where}{k}, {arg(v)});' for k,v in row.items()]

@@ -1,5 +1,5 @@
 """Build the one-file Fighter Studio page and its cast table from the checked-in sources."""
-import json,re,statistics,sys
+import base64,json,re,statistics,sys,zlib
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 skill=root/'.claude/skills/build-roa-fighter'
@@ -28,13 +28,49 @@ def table():
     records={c['name']:{m:vs for m,vs in c['moves'].items()} for c in f.CAST.values()}
     notes={f.CAST[k]['name']+'/'+m:t for (k,m),t in f.WARN.items()}
     return dict(source=f.BASE,stats=stats,moves=moves,records=records,notes=notes)
+def factory(path,code):
+    """One PixelFX module as a function body. req(path) returns another module, exp collects exports."""
+    here=path.rsplit('/',1)[0].split('/')
+    def full(rel):
+        out=here[:]
+        for part in rel.split('/'):
+            if part=='..':out.pop()
+            elif part!='.':out.append(part)
+        return json.dumps('/'.join(out))
+    names=lambda s:[[x.strip() for x in n.split(' as ')] for n in s.split(',') if n.strip()]
+    late=[]
+    def brace(m):
+        pairs=', '.join(': '.join(n) for n in names(m[1]))
+        return f'const {{ {pairs} }} = req({full(m[2])});'
+    def again(m):
+        return f'{{ const from = req({full(m[2])}); '+' '.join(f'exp.{n[-1]} = from.{n[0]};' for n in names(m[1]))+' }'
+    def own(m):
+        late.append(m[2]);return m[1]+' '+m[2]
+    code=re.sub(r'^import \{([^}]*)\} from "([^"]+)";',brace,code,flags=re.M)
+    code=re.sub(r'^import \* as (\w+) from "([^"]+)";',lambda m:f'const {m[1]} = req({full(m[2])});',code,flags=re.M)
+    code=re.sub(r'^export \* from "([^"]+)";',lambda m:f'Object.assign(exp, req({full(m[1])}));',code,flags=re.M)
+    code=re.sub(r'^export \{([^}]*)\} from "([^"]+)";',again,code,flags=re.M)
+    code=re.sub(r'^export \{([^}]*)\};',lambda m:late.extend(n[0] for n in names(m[1])) or '',code,flags=re.M)
+    code=re.sub(r'^export (function\*?|const|let|class) (\w+)',own,code,flags=re.M)
+    assert not re.search(r'^(import|export)\b',code,flags=re.M),path
+    return '"use strict";\n'+code+'\n'+''.join(f'exp.{n} = {n};' for n in late)
+def effects():
+    src=root/'vendor/pixelfx/src'
+    return {p:factory(p,(src/p).read_text(encoding='utf8')) for p in sorted(x.relative_to(src).as_posix() for x in src.rglob('*.js'))}
+def packed():
+    """Deflated, so the page stays one file of reasonable size. Kept as it is while the sources are unchanged."""
+    text=json.dumps(effects(),separators=(',',':'),ensure_ascii=False)
+    old=skill/'assets/fighter-studio.html'
+    found=old.exists() and re.search(r'const EFFECTS = "([^"]*)"',old.read_text(encoding='utf8'))
+    if found and zlib.decompress(base64.b64decode(found[1])).decode()==text:return found[1]
+    return base64.b64encode(zlib.compress(text.encode(),9)).decode()
 def page(cast):
     src=skill/'studio'
-    core=re.sub(r'^export ','',(src/'core.mjs').read_text(encoding='utf8'),flags=re.M)
+    core=''.join(re.sub(r'^export ','',(src/n).read_text(encoding='utf8'),flags=re.M) for n in ('core.mjs','effects.mjs'))
     dump=lambda v:json.dumps(v,separators=(',',':'),ensure_ascii=False).replace('<','\\u003c')
     html=(src/'page.html').read_text(encoding='utf8')
     parts={'/*STYLE*/':(src/'style.css').read_text(encoding='utf8'),'/*CAST*/null':dump(cast),'/*FIELDS*/null':dump(json.loads((skill/'data/grids.json').read_text())),
-           '/*CORE*/':core,'/*APP*/':(src/'app.js').read_text(encoding='utf8')}
+           '/*EFFECTS*/null':json.dumps(packed()),'/*CORE*/':core,'/*APP*/':(src/'app.js').read_text(encoding='utf8')}
     for k,v in parts.items():
         assert html.count(k)==1,k
         html=html.replace(k,v)

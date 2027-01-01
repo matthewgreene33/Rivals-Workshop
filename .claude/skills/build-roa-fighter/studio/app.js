@@ -194,10 +194,12 @@ function movesTab() {
 function starter(m) {
   const t = S.counts ||= { a: '', b: '', c: '' }, recs = Object.entries(CAST.records).flatMap(([who, mv]) => (mv[S.slot] || []).map((v, i) => [who, i, v])).filter(([, , v]) => { try { fromReference(S.slot, v); return true } catch { return false } })
   const list = h('select', { 'aria-label': 'Official move' }, recs.map(([who, i, v], n) => h('option', { value: n }, `${who}${v.variant ? ' · ' + v.variant : ''} · hits on ${fromReference(S.slot, v).windows[0].AG_WINDOW_LENGTH + 1}`)))
+  const gaps = h('ul', { class: 'note gaps' }), tell = () => { if (recs.length) gaps.replaceChildren(...readReference(S.slot, recs[list.value][2]).gaps.map(t => h('li', {}, t + '.'))) }
+  list.onchange = tell; tell()
   const field = (k, label) => h('label', {}, label, h('input', { type: 'number', min: 1, step: 1, value: t[k], 'data-id': 'n' + k, oninput: e => { t[k] = e.target.value } }))
   return h('div', { class: 'stack' }, m.mode === 'custom' || m.mode === 'inherit' ? h('p', {}, `This move is marked “${m.mode}”. Its script belongs in custom/scripts/attacks/${S.slot}.gml.`) : null,
     h('section', { class: 'panel stack' }, h('h2', {}, 'Start from your own numbers'), h('div', { class: 'fields' }, field('a', 'Startup frames'), field('b', 'Active frames'), field('c', 'Recovery frames')), h('div', { class: 'row' }, h('button', { class: 'go', onclick: () => { const v = [t.a, t.b, t.c].map(Number); if (!v.every(n => Number.isInteger(n) && n > 0)) return status('Enter three whole numbers of 1 or more'); S.counts = null; startMove(fromCounts(S.slot, v, v.map(n => Math.min(2, n)))) } }, 'Create the move'), h('span', { class: 'note' }, '60 frames is one second. You place the hitbox next.'))),
-    recs.length ? h('section', { class: 'panel stack' }, h('h2', {}, 'Start from an official move'), h('p', {}, 'Copies its published timing, damage and knockback. Hitbox positions are not published, so you place those.'), h('div', { class: 'row' }, h('div', { class: 'grow' }, list), h('button', { onclick: () => startMove(fromReference(S.slot, recs[list.value][2])) }, 'Copy its numbers'))) : null,
+    recs.length ? h('section', { class: 'panel stack' }, h('h2', {}, 'Start from an official move'), h('p', {}, 'Copies its published timing, damage and knockback. Hitbox positions are not published, so you place those.'), h('div', { class: 'row' }, h('div', { class: 'grow' }, list), h('button', { onclick: () => startMove(fromReference(S.slot, recs[list.value][2])) }, 'Copy its numbers')), gaps) : null,
     h('div', { class: 'row' }, choose('mode', 'Handled outside the Studio', m.mode === 'grid' || m.mode === 'simple' ? 'undecided' : m.mode, [['undecided', 'No, still open'], ['custom', 'Custom script'], ['inherit', 'Keep the template’s move']], v => change(d => { d.moves[S.slot].mode = v }))))
 }
 
@@ -276,9 +278,9 @@ function inspector(g) {
     const b = g.boxes[i], put = (k, v) => edit(t => { if (v === undefined) delete t.boxes[i][k]; else t.boxes[i][k] = v }), f = (k, src = BOX) => number('b' + k, src[k][0], b[k] ?? 0, v => put(k, v), { step: src[k][1] || 1 }), p = k => choose('b' + k, PICKS[k][0], b[k] ?? 0, PICKS[k][1], v => put(k, Number(v)))
     out.push(h('section', { class: 'panel stack' }, h('h2', {}, `Hitbox ${i + 1}`), h('div', { class: 'fields' }, ['HG_DAMAGE', 'HG_ANGLE', 'HG_BASE_KNOCKBACK', 'HG_KNOCKBACK_SCALING', 'HG_BASE_HITPAUSE', 'HG_HITPAUSE_SCALING'].map(k => f(k))), h('p', { class: 'note' }, b.HG_ANGLE === 361 ? '361 sends at 40° from the ground and 45° from the air.' : '0 is forward, 90 is up and 270 is down. 361 is the standard launch.'),
       h('div', { class: 'fields' }, choose('bw', 'In window', b.HG_WINDOW, w.map((_, n) => [n + 1, n + 1]), v => edit(t => { const q = t.boxes[i], n = t.windows[v - 1].AG_WINDOW_LENGTH; q.HG_WINDOW = Number(v); q.HG_WINDOW_CREATION_FRAME = Math.min(q.HG_WINDOW_CREATION_FRAME, n - 1); if (q.HG_HITBOX_TYPE === 1) q.HG_LIFETIME = Math.min(q.HG_LIFETIME, n - q.HG_WINDOW_CREATION_FRAME) })), ['HG_WINDOW_CREATION_FRAME', 'HG_LIFETIME', 'HG_HITBOX_X', 'HG_HITBOX_Y', 'HG_WIDTH', 'HG_HEIGHT'].map(k => f(k))),
-      h('div', { class: 'fields' }, p('HG_SHAPE'), p('HG_ANGLE_FLIPPER'), p('HG_GROUNDEDNESS'), p('HG_EFFECT'), choose('bsfx', 'Hit sound', b.HG_HIT_SFX?.asset || b.HG_HIT_SFX?.sound || '', [['', 'Game default'], ...HITS.map(s => [s, s.slice(4).replace('_', ' ')]), ...(b.HG_HIT_SFX?.sound ? [[b.HG_HIT_SFX.sound, b.HG_HIT_SFX.sound]] : [])], v => put('HG_HIT_SFX', v ? { asset: v } : undefined)), f('HG_PRIORITY'), b.HG_HITBOX_TYPE === 1 ? f('HG_HITBOX_GROUP') : null), h('p', { class: 'note' }, 'Hitboxes in the same group hit a target once between them. Give each strike of a multi-hit its own group.'),
+      h('div', { class: 'fields' }, p('HG_SHAPE'), p('HG_ANGLE_FLIPPER'), p('HG_GROUNDEDNESS'), p('HG_EFFECT'), choose('bsfx', 'Hit sound', b.HG_HIT_SFX?.asset || b.HG_HIT_SFX?.sound || '', [['', 'Game default'], ...HITS.map(s => [s, s.slice(4).replace('_', ' ')]), ...(b.HG_HIT_SFX?.sound ? [[b.HG_HIT_SFX.sound, b.HG_HIT_SFX.sound]] : [])], v => put('HG_HIT_SFX', v ? { asset: v } : undefined)), choose('bvfx', 'Hit effect', b.HG_VISUAL_EFFECT?.effect || (b.HG_VISUAL_EFFECT ? '#' : ''), [['', 'Game default'], ...(typeof b.HG_VISUAL_EFFECT === 'number' && b.HG_VISUAL_EFFECT ? [['#', 'Built-in ' + b.HG_VISUAL_EFFECT]] : []), ...new Set([...Object.keys(project.effects || {}).filter(n => images.has(n)), ...(b.HG_VISUAL_EFFECT?.effect ? [b.HG_VISUAL_EFFECT.effect] : [])])].map(v => Array.isArray(v) ? v : [v, v]), v => v !== '#' && put('HG_VISUAL_EFFECT', v ? { effect: v } : undefined)), f('HG_PRIORITY'), b.HG_HITBOX_TYPE === 1 ? f('HG_HITBOX_GROUP') : null), h('p', { class: 'note' }, 'Hitboxes in the same group hit a target once between them. Give each strike of a multi-hit its own group.'),
       tick('bshot', 'This is a projectile', b.HG_HITBOX_TYPE === 2, on => edit(t => { const q = t.boxes[i]; if (on) Object.assign(q, { HG_HITBOX_TYPE: 2, HG_HITBOX_GROUP: -1, HG_LIFETIME: 60, HG_PROJECTILE_SPRITE: { sprite: S.slot + '_proj' }, HG_PROJECTILE_HSPEED: 6 }); else { for (const k of Object.keys(q)) if (k.startsWith('HG_PROJECTILE')) delete q[k]; q.HG_HITBOX_TYPE = 1; q.HG_HITBOX_GROUP = 1; q.HG_LIFETIME = Math.min(q.HG_LIFETIME, t.windows[q.HG_WINDOW - 1].AG_WINDOW_LENGTH - q.HG_WINDOW_CREATION_FRAME) } })),
-      b.HG_HITBOX_TYPE === 2 ? h('div', { class: 'fields' }, Object.keys(SHOT).map(k => f(k, SHOT)), words('bspr', 'Sprite name', b.HG_PROJECTILE_SPRITE?.sprite, v => /^[a-z_][a-z0-9_]*$/.test(v) ? put('HG_PROJECTILE_SPRITE', { sprite: v }) : later())) : null,
+      b.HG_HITBOX_TYPE === 2 ? h('div', { class: 'fields' }, Object.keys(SHOT).map(k => f(k, SHOT)), choose('bart', 'Picture', b.HG_PROJECTILE_SPRITE?.sprite, [...new Set([b.HG_PROJECTILE_SPRITE?.sprite, S.slot + '_proj', ...strips()])].map(n => [n, n + (images.has(n) ? '' : ' (stand-in)')]), v => edit(t => { const q = t.boxes[i], e = project.effects?.[v]; q.HG_PROJECTILE_SPRITE = { sprite: v }; if (e) q.HG_PROJECTILE_ANIM_SPEED = round(images.get(v).n / e.length, 3) }))) : null,
       extras('hitbox', b, ['HG_HITBOX_TYPE', 'HG_WINDOW', ...Object.keys(BOX), ...Object.keys(PICKS), ...Object.keys(SHOT)], put, k => put(k, undefined)),
       h('div', { class: 'row' }, h('button', { onclick: () => { edit(t => t.boxes.splice(i + 1, 0, { ...clone(t.boxes[i]), HG_HITBOX_X: t.boxes[i].HG_HITBOX_X + 10 })); S.sel = { kind: 'box', i: i + 1 } } }, 'Duplicate'), h('button', { class: 'danger', onclick: () => { edit(t => { t.boxes.splice(i, 1); for (const q of t.boxes) if (q.HG_PARENT_HITBOX) delete q.HG_PARENT_HITBOX }); S.sel = { kind: 'win', i: 0 } } }, 'Remove hitbox'))))
   } else {
@@ -337,7 +339,8 @@ function playTab() {
     if (p.state === 'attack') { const w = p.g.windows[p.win]; blit(x, strip(p.slot, p.g), w.AG_WINDOW_ANIM_FRAME_START + Math.min(.999, p.wt / w.AG_WINDOW_LENGTH) * w.AG_WINDOW_ANIM_FRAMES, p.x, p.y, p.dir) }
     else { const n = stateArt(p), s = strip(n); blit(x, s, ['air', 'squat', 'land', 'lag'].includes(p.state) ? Math.min(s.n - 1, p.t / 8) : (p.t * (n === 'idle' ? .1 : .2)) % s.n, p.x, p.y, p.dir) }
     if (o.boxes) { const { w, h: t } = sim.size; x.lineWidth = 1; for (const q of [p, d]) { x.strokeStyle = '#7aebc9'; x.fillStyle = 'rgba(122,235,201,.13)'; x.fillRect(q.x - w / 2, q.y - t, w, t); x.strokeRect(q.x - w / 2, q.y - t, w, t) } for (const a of sim.active()) boxShape(x, a.b, a.x, a.y, 'rgba(255,95,86,.42)', '#ff8d84', cam.z) }
-    for (const s of sim.shots) { const name = s.b.HG_PROJECTILE_SPRITE?.sprite; if (images.has(name)) { const a = strip(name); blit(x, a, s.t * .2 % a.n, s.x, s.y, s.dir) } if (o.boxes || !images.has(name)) boxShape(x, s.b, s.x, s.y, 'rgba(255,202,116,.4)', '#ffca74', cam.z) }
+    for (const s of sim.shots) { const name = s.b.HG_PROJECTILE_SPRITE?.sprite; if (images.has(name)) { const a = strip(name); blit(x, a, s.t * (s.b.HG_PROJECTILE_ANIM_SPEED || .2) % a.n, s.x, s.y, s.dir) } if (o.boxes || !images.has(name)) boxShape(x, s.b, s.x, s.y, 'rgba(255,202,116,.4)', '#ffca74', cam.z) }
+    for (const e of sim.sparks) { const a = images.has(e.name) && strip(e.name), n = project.effects?.[e.name]?.length || (a ? a.n * 3 : 0), at = sim.frame - e.at; if (a && at < n) blit(x, a, at / n * a.n, e.x, e.y, e.dir) }
     x.setTransform(1, 0, 0, 1, 0, 0); x.font = '700 30px system-ui'; x.fillStyle = d.pct > 100 ? '#ff8d84' : '#e6eef3'; x.textAlign = 'center'; x.fillText(Math.round(d.pct) + '%', 480, 514); x.textAlign = 'left'
     if (d.combo > 1 && d.stun) { x.font = '600 18px system-ui'; x.fillStyle = '#ffca74'; x.fillText(`${d.combo} hits, ${round(d.comboDamage, 1)}%`, 20, 34) }
     if (sim.frame !== seen) { seen = sim.frame; if (sim.log !== sim.shown || sim.log[0]?.frame !== sim.top) { sim.shown = sim.log; sim.top = sim.log[0]?.frame; log.replaceChildren(h('tr', {}, ['Move', 'Hit', 'Launch', 'Hitstun'].map(t => h('th', {}, t))), ...sim.log.map(l => h('tr', {}, [LABEL[l.slot] || 'Projectile', `${round(l.damage, 1)}% to ${Math.round(l.pct)}%`, l.kb, l.stun].map(t => h('td', {}, t))))) }
@@ -386,6 +389,53 @@ function artTab() {
     h('div', { class: 'strips' }, names.map(n => { const gg = SLOTS.includes(n) ? moveGrid(n, project.moves[n]) || fromCounts(n, [1, 1, 1], [1, 1, 1]) : null, t = strip(n, gg && !moveProblems(n, project.moves[n]).length ? gg : gg && fromCounts(n, [1, 1, 1], [1, 1, 1])), c = h('canvas', { width: t.w, height: t.h }); c.getContext('2d').drawImage(t.c, Math.floor(t.n / 2) * t.w, 0, t.w, t.h, 0, 0, t.w, t.h); return h('button', { class: t.own ? 'mine' : '', 'aria-current': n === S.strip ? 'true' : null, onclick: () => { S.strip = n; S.artFrame = 0; render(); scrollTo({ top: 0 }) } }, c, n + (t.own ? '' : ' · stand-in')) })))
 }
 
+/* ---------- effects ---------- */
+let library
+const openLibrary = async () => { library ||= effectLibrary(JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(EFFECTS), c => c.charCodeAt(0)), new DecompressionStream('deflate'))))); return library }
+const strips = () => [...images.keys()].filter(n => !(n in ANIMS) && !SLOTS.includes(n) && !n.endsWith('_hurt')).sort()
+function effectsTab() {
+  if (!library) { openLibrary().then(() => S.tab === 'effects' && render()).catch(e => status('Could not open the effects: ' + e.message)); return h('p', {}, 'Opening the effects…') }
+  const o = S.fx ||= { find: '', group: '', id: null }, groups = [...new Set(library.ids.map(i => i.split('/')[0]))]
+  const list = h('div', { class: 'picks' }), count = h('span', { class: 'note' })
+  const show = () => {
+    const words = o.find.toLowerCase().split(/\s+/).filter(Boolean), hit = library.ids.filter(id => { if (o.group && !id.startsWith(o.group + '/')) return false; const m = library.meta(id), all = [id, m.name, m.desc, ...m.tags].join(' ').toLowerCase(); return words.every(w => all.includes(w)) })
+    count.textContent = `${hit.length} of ${library.ids.length}`
+    list.replaceChildren(...hit.map(id => h('button', { 'aria-current': id === o.id ? 'true' : null, onclick: e => { Object.assign(o, { id, name: 'fx_' + id.split('/')[1].replaceAll('-', '_'), drawings: null, length: null, scale: o.scale || 1, palette: null }); list.querySelector('[aria-current]')?.removeAttribute('aria-current'); e.currentTarget.setAttribute('aria-current', 'true'); side.replaceChildren(detail()); if (matchMedia('(max-width:820px)').matches) side.scrollIntoView({ block: 'start' }) } }, library.meta(id).name)))
+  }
+  const side = h('div'); if (o.id) side.append(detail()); show()
+  const mine = Object.entries(project.effects || {}).filter(([n]) => images.has(n))
+  return h('div', { class: 'stack' }, h('h1', {}, 'Effects'), h('p', {}, 'Ready-made pixel effects from PixelFX. Pick one, recolor it and add it to your art. Then choose it in Moves as a hit effect or as a projectile’s picture.'),
+    h('div', { class: 'cols two fx' }, h('section', { class: 'panel stack' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('input', { type: 'search', 'aria-label': 'Search effects', placeholder: 'Search, such as slash, ice or smoke', value: o.find, oninput: e => { o.find = e.target.value; show() } })), h('div', {}, h('select', { 'aria-label': 'Kind', onchange: e => { o.group = e.target.value; show() } }, ['', ...groups].map(g => h('option', { value: g, selected: g === o.group }, g || 'Every kind')))), count), list), side),
+    mine.length ? h('section', { class: 'panel' }, h('h2', {}, 'In this fighter'), h('ul', {}, mine.map(([n, e]) => h('li', {}, h('b', {}, n), ` · ${library.ids.includes(e.id) ? library.meta(e.id).name : e.id} · ${e.length} frames`))), h('p', { class: 'note' }, 'Remove one in Art. PixelFX is free to use under the MIT license, Copyright (c) 2026 Patch and Hugo Duprez. Credit it on your Workshop page.')) : null)
+
+  function detail() {
+    const id = o.id, m = library.meta(id), base = m.options.palette, usual = usualDrawings(m)
+    const cv = h('canvas', { class: 'stage', style: 'height:300px;object-fit:contain' }), facts = h('p', { class: 'note' }), box = h('section', { class: 'panel stack' })
+    let made, t0 = performance.now(), wait
+    const make = () => { clearTimeout(wait); wait = setTimeout(() => {
+      try { made = renderEffect(library, id, { drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {} }) } catch (e) { return status(e.message) }
+      if (o.length) made.length = o.length
+      const c = surface(made.w, made.h); c.getContext('2d').putImageData(new ImageData(made.data, made.w, made.h), 0, 0); made.c = c; cv.width = made.frame; cv.height = made.h; 
+      facts.textContent = `${made.frame} × ${made.h} pixels, ${made.n} drawings, ${made.length} game frames${made.loop ? ', repeats' : ''}.`; facts.className = 'note' + (made.w > WIDE ? ' warn' : ''); if (made.w > WIDE) facts.textContent += ` The strip is ${made.w} pixels wide, which some computers cannot load. Use fewer drawings.`
+    }, 60) }
+    const loop = t => { if (!cv.isConnected && t - t0 > 1000) return; if (made) { const x = cv.getContext('2d'), f = Math.floor((t - t0) * .06 / made.length * made.n) % (made.n + (made.loop ? 0 : 3)); x.clearRect(0, 0, cv.width, cv.height); cv.style.background = o.bright ? '#b9c9d3' : ''; if (f < made.n) x.drawImage(made.c, f * made.frame, 0, made.frame, made.h, 0, 0, made.frame, made.h) } requestAnimationFrame(loop) }
+    requestAnimationFrame(loop); make()
+    const add = async () => {
+      const bad = effectName(o.name, [...Object.keys(ANIMS), ...SLOTS, ...Object.keys(UI_IMAGES), ...images.keys()]); if (bad) return status(bad)
+      const r = renderEffect(library, id, { drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {} }), file = `${o.name}_strip${r.n}.png`
+      art.set(file, await png(r, deflate)); live?.dirtyArt.add(file); live?.removed.delete(file); await decode()
+      change(d => { d.art = { ...d.art, origins: { ...d.art?.origins, [o.name]: r.origin } }; d.effects = { ...d.effects, [o.name]: { id, length: o.length || r.length, drawings: r.n, scale: o.scale, ...(o.palette && { palette: o.palette }) } } })
+      status(`Added ${o.name}`)
+    }
+    box.append(h('h2', {}, m.name), cv, h('p', {}, m.desc), facts,
+      h('div', { class: 'fields' }, number('fxn', 'Drawings', o.drawings || usual, v => { o.drawings = clamp(Math.round(v), 1, 120); make() }, { min: 1, hint: 'More is smoother and makes a wider file' }), number('fxl', 'Game frames', o.length || Math.round(m.duration * 60), v => { o.length = clamp(Math.round(v), 1, 600); make() }, { min: 1, hint: '60 is one second' }), choose('fxs', 'Pixel size', o.scale, [[1, 'Single'], [2, 'Double']], v => { o.scale = Number(v); make() }), words('fxname', 'Name in your art', o.name, v => { o.name = v.trim() })),
+      tick('fxb', 'Preview on a bright background', o.bright, v => { o.bright = v }),
+      base?.every?.(c => /^#[0-9a-f]{6}$/i.test(c)) ? h('div', {}, h('div', { class: 'swatch' }, base.map((c, i) => h('label', {}, i ? i === base.length - 1 ? 'Bright' : '\u00a0' : 'Dark', h('input', { type: 'color', 'aria-label': `Color ${i + 1}`, value: (o.palette || base)[i], onchange: e => { o.palette = [...(o.palette || base)]; o.palette[i] = e.target.value; make() } })))), h('button', { style: 'margin-top:8px', onclick: () => { o.palette = null; side.replaceChildren(detail()) } }, 'Original colors')) : null,
+      h('div', { class: 'row' }, h('button', { class: 'go', onclick: add }, 'Add to this fighter')))
+    return box
+  }
+}
+
 /* ---------- build ---------- */
 const projectFiles = () => new Map([['fighter.json', JSON.stringify(project, null, 2) + '\n'], ...[...art].map(([k, v]) => ['art/' + k, v]), ...[...custom].map(([k, v]) => ['custom/' + k, v])])
 function saveProject() { download(slug(project.name) + '-project.zip', zip([...projectFiles()]), 'application/zip') }
@@ -401,7 +451,7 @@ function buildTab() {
 }
 
 /* ---------- shell ---------- */
-const TABS = { fighter: ['Fighter', fighterTab], movement: ['Movement', movementTab], moves: ['Moves', movesTab], play: ['Play', playTab], art: ['Art', artTab], build: ['Build', buildTab] }
+const TABS = { fighter: ['Fighter', fighterTab], movement: ['Movement', movementTab], moves: ['Moves', movesTab], play: ['Play', playTab], art: ['Art', artTab], effects: ['Effects', effectsTab], build: ['Build', buildTab] }
 function render() {
   const y = scrollY, list = document.querySelector('.list')?.scrollLeft; playing = null
   $('title').textContent = project.name || 'Untitled'; document.title = (project.name || 'Untitled') + ' · Fighter Studio'

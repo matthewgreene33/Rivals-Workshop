@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request } from 'node:http'
 import { inflateSync, inflateRawSync, deflateRawSync } from 'node:zlib'
+import { allIds, loadEffect, renderFrames } from '../vendor/pixelfx/tools/lib/fxlib.mjs'
+import * as fx from '../.claude/skills/build-roa-fighter/studio/effects.mjs'
 import * as c from '../.claude/skills/build-roa-fighter/studio/core.mjs'
 import { cast, fields, deflate, serve } from '../.claude/skills/build-roa-fighter/scripts/studio.mjs'
 
@@ -15,6 +17,23 @@ for (const moves of Object.values(cast.records)) for (const [slot, list] of Obje
   assert.deepEqual(c.gridProblems(slot, g, fields), []); used++
 }
 assert(used > 250, 'records usable: ' + used)
+
+// A copied jab is the whole string, and mashing attack reaches each jab on the published soonest frame.
+let strings = 0
+for (const [who, moves] of Object.entries(cast.records)) for (const v of moves.jab || []) {
+  let g; try { g = c.fromReference('jab', v) } catch { continue }
+  if (!g.chain) continue
+  const d = c.blankProject('Fixture', 'Test only'); d.moves.jab = { ...d.moves.jab, mode: 'grid', action: 'fixture', grid: g }
+  const sim = new c.Sim(d, cast), seen = new Map()
+  for (let f = 1; f < 90; f++) { sim.d.x = 300; sim.d.y = -900; sim.d.v = 0; sim.step({ attack: f % 2 }); if (sim.p.state !== 'attack') break; const n = (sim.p.now.win - 1) / 3 + 1; if (sim.active().length && !seen.has(n)) seen.set(n, f) }
+  const want = [1, 2, 3].slice(0, g.chain.length + 1).map(n => { const a = v.parts.find(p => p.part === 'Jab ' + n).active, s = a.soonest?.from ? a.soonest : a.from ? a : a.minimum || a.soonest.minimum; return s.from })
+  assert.deepEqual([...seen.values()], want, who); strings++
+}
+assert(strings >= 12, 'jab strings: ' + strings)
+// Details with a matching Workshop field come along. A value that looks mistyped does not.
+{ const all = (who, slot) => c.readReference(slot, cast.records[who][slot][0]), up = all('Sylvanos', 'ustrong')
+  assert(up.grid.boxes.every(b => b.HG_HITPAUSE_SCALING < 10)); assert(up.gaps.some(t => t.includes('typing error')))
+  assert(all('Zetterburn', 'fstrong').grid.boxes.some(b => b.HG_EXTRA_HITPAUSE === 6)) }
 
 // Simulated timing agrees with the written timing.
 const fixture = (slot, timing, box = {}) => { const d = c.blankProject('Fixture', 'Test only'), g = c.fromCounts(slot, timing, [1, 1, 1]); g.boxes = [c.newBox(2, { HG_LIFETIME: timing[1], HG_DAMAGE: 7, HG_BASE_KNOCKBACK: 6, HG_KNOCKBACK_SCALING: .5, HG_ANGLE: 45, HG_HITBOX_X: 120, HG_WIDTH: 120, HG_HITBOX_GROUP: 1, ...box })]; d.moves[slot] = { ...d.moves[slot], mode: 'grid', action: 'fixture', grid: g }; return d }
@@ -45,6 +64,22 @@ const own = await c.buildFighter(fixture('fair', [4, 3, 9]), cast, { deflate, fi
 assert.deepEqual(own.errors, []); assert.equal(Buffer.from(own.files.get('scripts/update.gml')).toString(), '// mine'); assert(own.files.has('sprites/idle_strip2.png')); assert(!own.standIns.some(t => t.startsWith('idle ')))
 // The combo stop reaches the script.
 { const d = fixture('jab', [3, 2, 8]); d.moves.jab.grid.chain = [2]; const r = await c.buildFighter(d, cast, { deflate, fields }); assert.deepEqual(r.errors, []); assert.match(Buffer.from(r.files.get('scripts/attack_update.gml')).toString(), /AT_JAB/) }
+
+// PixelFX inside the page: every effect opens, and the drawings match PixelFX's own renderer.
+{ const html = readFileSync(new URL('../docs/Fighter-Studio.html', import.meta.url), 'utf8'), lib = fx.effectLibrary(JSON.parse(inflateSync(Buffer.from(/const EFFECTS = "([^"]*)"/.exec(html)[1], 'base64'))))
+  assert.deepEqual(lib.ids, allIds().sort()); for (const id of lib.ids) assert(lib.meta(id).name, id)
+  for (const id of ['impacts/hit-spark', 'melee/sword-slash', 'fire/fireball', 'moves/dash-strike'].filter(i => lib.ids.includes(i))) {
+    const m = lib.meta(id), n = Math.round(m.duration * m.fps), a = fx.renderEffect(lib, id, { drawings: n, crop: false }), b = renderFrames(await loadEffect(id), { bg: 'none', actor: false, fps: n / m.duration })
+    for (const i of [0, n >> 1, n - 1]) for (let y = 0; y < b.h; y++) assert.deepEqual(a.data.subarray((y * a.w + i * b.w) * 4, (y * a.w + (i + 1) * b.w) * 4), b.frames[i].clear.subarray(y * b.w * 4, (y + 1) * b.w * 4), id)
+  }
+  // A cropped, doubled strip keeps its pivot on the same pixel, and reaches the game as a hit effect.
+  const one = fx.renderEffect(lib, 'impacts/hit-spark', { drawings: 6 }), two = fx.renderEffect(lib, 'impacts/hit-spark', { drawings: 6, scale: 2 }); assert.deepEqual([two.frame, two.h, ...two.origin], [one.frame, one.h, ...one.origin].map(v => v * 2))
+  assert.throws(() => fx.renderEffect(lib, 'impacts/hit-spark', { options: { constructor: 1 } })); assert(fx.effectName('Bad Name')); assert(fx.effectName('idle', ['idle'])); assert(!fx.effectName('fx_hit'))
+  const d = fixture('jab', [3, 2, 8], { HG_VISUAL_EFFECT: { effect: 'fx_hit' } }), art = new Map([['fx_hit_strip6.png', await c.png(one, deflate)]])
+  assert((await c.buildFighter(d, cast, { deflate, fields })).errors.some(t => t.includes('fx_hit')))
+  d.effects = { fx_hit: { id: 'impacts/hit-spark', length: 21 } }; d.art = { origins: { fx_hit: one.origin } }
+  const r = await c.buildFighter(d, cast, { deflate, fields, art }), text = n => Buffer.from(r.files.get('scripts/' + n)).toString(); assert.deepEqual(r.errors, [])
+  assert.match(text('init.gml'), /vfx_fx_hit = hit_fx_create\(sprite_get\("fx_hit"\), 21\);/); assert.match(text('attacks/jab.gml'), /HG_VISUAL_EFFECT, vfx_fx_hit\)/); assert(text('load.gml').includes(`sprite_change_offset("fx_hit", ${one.origin.join(', ')})`)); assert(r.notes.some(t => t.includes('PixelFX'))) }
 
 // ZIP round trip, stored and deflated, and no path tricks.
 const z = c.zip([['a/b.txt', 'hello'], ['c.bin', new Uint8Array([0, 255])]]), inflate = async b => new Uint8Array(inflateRawSync(b)), back = await c.unzip(z, inflate)

@@ -18,6 +18,8 @@ WARN={
  ('hodan','nspecial'):'Later spin behavior and hitboxes changed. See 2.1.7.3 and 2.1.9.0.',
  ('wrastor','fspecial'):'2.1.8.1 changed cooldown on early destruction.',
  ('hodan','fspecial'):'2.1.8.0 changed cooldown.',
+ ('olympia','jab'):'Academy lists FAF 10 for Jab 1, but 4 startup, 3 active and 12 recovery frames give 20. Probably a typing error in the source.',
+ ('sylvanos','ustrong'):'Academy lists hitpause scaling 90 on one box beside neighbors at 1. Probably a typing error in the source.',
 }
 ALIASES={'raster':'wrastor','wraster':'wrastor','rastor':'wrastor','edelus':'etalus','etalis':'etalus',
          'oriandsein':'ori','orisein':'ori','sk':'shovel-knight','zetter':'zetterburn'}

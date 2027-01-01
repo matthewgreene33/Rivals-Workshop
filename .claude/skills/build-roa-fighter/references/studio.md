@@ -1,6 +1,6 @@
 # Work together in Fighter Studio
 
-One page for the whole fighter: Fighter, Movement, Moves, Play, Art and Build. It reads and writes the same fighter.json as forge.py. The creator decides in the page, and the assistant edits the same file. Nothing in it proposes a design.
+One page for the whole fighter: Fighter, Movement, Moves, Play, Art, Effects and Build. It reads and writes the same fighter.json as forge.py. The creator decides in the page, and the assistant edits the same file. Nothing in it proposes a design.
 
 ## Pick how to open it
 
@@ -19,6 +19,14 @@ Run from the skill folder. Outputs must be new paths.
 - `studio.mjs numbers PROJECT` lists first hit, total, damage, KO estimates and advantage for every move. Answer "is this too slow?" from this and frames.py.
 - `studio.mjs look PROJECT MOVE NEW.png` draws the poses with hitboxes. Look at it after editing a hitbox.
 - `studio.mjs fighter PROJECT NEW_DIR` writes a folder in the game's layout plus REPORT.md. Run forge.py check on the folder inside. Tell the creator every stand-in the report names.
+
+## Effects
+
+The Effects tab holds all 244 PixelFX effects. The creator searches, recolors, sets the length and adds one. It becomes an ordinary strip in art/, then can be chosen on a hitbox as its hit effect or on a projectile as its picture. Add one for the creator only when they ask. Written out, a hitbox uses `"HG_VISUAL_EFFECT": {"effect":"fx_hit"}` and the strip is art/fx_hit_stripN.png. The build writes the `hit_fx_create` line and the credit.
+
+## Copying an official move
+
+A copied jab brings the whole Jab 1, 2, 3 string, with a stop after each jab until attack is pressed. The page lists what the published record does not say or could not be carried over. Read that list to the creator instead of guessing the missing values.
 
 ## What a build fills in
 
@@ -43,11 +51,12 @@ Put lasting code in custom/, never in a build. Generated init.gml, load.gml, col
 - `palette.shades`: up to 8 of `{name, range:[hue,saturation,brightness], colors:[[r,g,b], ...]}`. The first color is the main one.
 - `art.origins`: `{name:[x,y]}`, with `default` for the rest.
 - `grid.chain`: windows where a ground combo stops unless attack is pressed again, such as `[3,6]`.
+- `effects`: `{fx_hit:{id,length,...}}` keeps where an added effect came from and how many game frames it lasts.
 - `{"asset":"sfx_swipe_weak1"}` as a sound value uses one of the game's own sounds.
 
 ## Limits to say out loud
 
-Play is a sketch for feel and comparison. It has no platforms, parry, charge damage, status effects or custom scripts, and the target never steers. KO numbers assume a flat Merchant Port with no steering. Only Practice in the real game settles timing, contact and balance. Copied official moves carry published timing, damage and knockback. Their hitbox positions are not published, so the creator places them.
+Play is a sketch for feel and comparison. It has no platforms, parry, charge damage, custom scripts or full status effects, and the target never steers. KO numbers assume a flat Merchant Port with no steering. Only Practice in the real game settles timing, contact and balance. Copied official moves carry published timing, damage and knockback. Their hitbox positions are not published, so the creator places them.
 
 ## Changing the Studio
 

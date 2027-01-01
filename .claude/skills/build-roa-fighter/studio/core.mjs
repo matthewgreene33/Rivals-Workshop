@@ -160,6 +160,7 @@ function arg(v) {
   if (ident(x) && Object.keys(v).length === 1) {
     if (k === 'sprite' || k === 'sound') return `${k}_get("${x}")`
     if (k === 'asset') return `asset_get("${x}")`
+    if (k === 'effect') return 'vfx_' + x
   }
   throw Error('Use a finite number or a sprite, sound or asset name')
 }
@@ -178,33 +179,79 @@ const spans = a => {
   if (Array.isArray(a)) return a.flatMap(spans)
   if (!a || typeof a !== 'object') return []
   if (int(a.from) && int(a.to)) return [[a.from, a.to]]
-  if (int(a.on)) return [[a.on, a.on + (a.frames || 1) - 1]]
-  return []
+  if (int(a.on)) return [[a.on, a.on + (int(a.frames, 1) ? a.frames : 1) - 1]]
+  return a.minimum ? spans(a.minimum) : []
 }
 const scalar = (v, d) => num(v) ? v : Array.isArray(v) ? scalar(v[0]?.angle ?? v[0]?.priority, d) : num(v?.from) ? v.from : num(v?.hit) ? v.hit : num(v?.max) ? v.max : d
-// Timing, damage and knockback come from the record. It lists no hitbox positions, so every box starts on a neutral spot to be placed.
-export function fromReference(slot, variant) {
-  const hits = []
-  variant.parts.forEach((p, i) => {
-    const list = spans(p.active), name = /(?:hit|jab) (\d+)/i.exec(p.part || '')
-    list.forEach((s, j) => hits.push({ s, p, group: list.length > 1 ? hits.length + 1 : name ? 10 + Number(name[1]) : 1, i, j }))
-  })
-  if (!hits.length) throw Error('That record has no fixed active frames to start from')
-  const first = Math.min(...hits.map(h => h.s[0])), last = Math.max(...hits.map(h => h.s[1]))
-  const end = hits.map(h => h.p.endlag).filter(v => v !== undefined).at(-1)
-  const recovery = Math.max(1, Math.round(scalar(end, 15)))
-  const g = fromCounts(slot, [Math.max(1, first - 1), last - first + 1, recovery], [Math.min(2, Math.max(1, first - 1)), Math.min(2, last - first + 1), Math.min(2, recovery)], scalar(variant.parts.find(p => p.landing !== undefined)?.landing, 0))
-  if (num(end?.hit) && num(end?.whiff) && end.whiff > end.hit) g.windows[2].AG_WINDOW_HAS_WHIFFLAG = 1
-  const groups = [...new Set(hits.map(h => h.group))]
-  hits.forEach((h, n) => {
-    const p = h.p, b = newBox(2, { HG_WINDOW_CREATION_FRAME: h.s[0] - first, HG_LIFETIME: h.s[1] - h.s[0] + 1, HG_PRIORITY: clamp(Math.round(scalar(p.priority, 1)), 1, 10), HG_HITBOX_GROUP: groups.indexOf(h.group) + 1,
-      HG_HITBOX_X: 30 + (n % 3) * 12, HG_DAMAGE: scalar(p.damage, 0), HG_ANGLE: scalar(p.angle, 361), HG_BASE_KNOCKBACK: scalar(p.kb?.base, 0), HG_KNOCKBACK_SCALING: scalar(p.kb?.scaling, 0), HG_BASE_HITPAUSE: scalar(p.pause?.base, 0), HG_HITPAUSE_SCALING: scalar(p.pause?.scaling, 0) })
-    if (num(p.flipper)) b.HG_ANGLE_FLIPPER = p.flipper
-    if (num(p.stun) && p.stun !== 1) b.HG_HITSTUN_MULTIPLIER = p.stun
-    g.boxes.push(b)
-  })
-  return g
+// Record field values that share their meaning with a Workshop field. Steering (asdiModifier) has no confirmed twin, so it is reported instead.
+function refBox(p, win, fields) {
+  const b = newBox(win, { HG_PRIORITY: clamp(Math.round(scalar(p.priority, 1)), 1, 10), HG_DAMAGE: scalar(p.damage, 0), HG_ANGLE: scalar(p.angle, 361), HG_BASE_KNOCKBACK: scalar(p.kb?.base, 0), HG_KNOCKBACK_SCALING: scalar(p.kb?.scaling, 0), HG_BASE_HITPAUSE: scalar(p.pause?.base, 0), HG_HITPAUSE_SCALING: oddPause(p) ? 0 : scalar(p.pause?.scaling, 0), ...fields })
+  const extra = p.pause?.extra?.onOpponent ?? p.pause?.extra, lock = p.lockout?.internal ?? p.lockout
+  if (num(p.flipper)) b.HG_ANGLE_FLIPPER = p.flipper
+  if (num(p.stun) && p.stun !== 1) b.HG_HITSTUN_MULTIPLIER = p.stun
+  if (num(extra)) b.HG_EXTRA_HITPAUSE = extra
+  if (num(lock)) b.HG_HIT_LOCKOUT = lock
+  if (int(p.forceFlinch, 1, 3)) b.HG_FORCE_FLINCH = p.forceFlinch
+  if (p.untechable) b.HG_TECHABLE = /through/i.test(p.untechable.note || '') ? 2 : 1
+  return b
 }
+const oddPause = p => num(p.pause?.scaling) && p.pause.scaling > 10 // one record reads 90 beside neighbors at 1
+// Jab 1, Jab 2 and Jab 3 as separate windows. Each recovery can be cut short by pressing attack again, on the published frame.
+function jabString(variant) {
+  const jabs = new Map()
+  for (const p of variant.parts) { const n = Number(/^jab (\d)(?!-)/i.exec(p.part || '')?.[1]); if (n) jabs.set(n, [...(jabs.get(n) || []), p]) }
+  const steps = []
+  let end = 0, from = 0 // last active frame of the jab before, and recovery frames spent before the next one
+  for (let n = 1; jabs.has(n); n++) {
+    const parts = jabs.get(n), p = parts[0], a = p.active || {}, [hit, more] = spans(spans(a).length ? a : a.soonest)
+    if (!hit || more || (n > 1 && !from)) break
+    const startup = (n > 1 && num(p.startup) && p.startup) || hit[0] - end - from - 1
+    if (!int(startup, 1)) break
+    const next = (p.cancel || []).find(c => new RegExp(`^jab ${n + 1}$`, 'i').test(c.with)), at = next?.windows?.[0]?.from ?? next?.from
+    steps.push({ parts, startup, active: hit[1] - hit[0] + 1, endlag: p.endlag, from: int(at, 2) ? at - 1 : 0 })
+    end = hit[1]; from = steps.at(-1).from
+  }
+  return steps
+}
+// Timing, damage and knockback come from the record. It lists no hitbox positions, so every box starts on a neutral spot to be placed.
+// Returns the move and, in plain words, what the record holds that was left out.
+export function readReference(slot, variant) {
+  const hits = [], gaps = [], used = new Set(), steps = slot === 'jab' ? jabString(variant) : []
+  let g
+  if (steps.length > 1) {
+    const timing = steps.flatMap(s => [s.startup, s.active, Math.max(1, Math.round(scalar(s.endlag, 15)))])
+    g = fromCounts(slot, timing, timing.map(n => Math.min(2, n)))
+    steps.forEach((s, i) => {
+      s.parts.forEach((p, j) => { used.add(p); g.boxes.push(refBox(p, i * 3 + 2, { HG_LIFETIME: s.active, HG_HITBOX_GROUP: i + 1, HG_HITBOX_X: 30 + (j % 3) * 12 })) })
+      const rest = g.windows[i * 3 + 2]
+      if (num(s.endlag?.hit) && num(s.endlag?.whiff) && s.endlag.whiff > s.endlag.hit) rest.AG_WINDOW_HAS_WHIFFLAG = 1
+      if (i < steps.length - 1) Object.assign(rest, { AG_WINDOW_CANCEL_TYPE: 1, AG_WINDOW_CANCEL_FRAME: s.from })
+    })
+    g.chain = steps.slice(1).map((_, i) => i * 3 + 3)
+  } else {
+    variant.parts.forEach(p => {
+      const list = spans(p.active), name = /(?:hit|jab) (\d+)/i.exec(p.part || '')
+      if (list.length) used.add(p)
+      list.forEach(s => hits.push({ s, p, group: list.length > 1 ? hits.length + 1 : name ? 10 + Number(name[1]) : 1 }))
+    })
+    if (!hits.length) throw Error('That record has no fixed active frames to start from')
+    const first = Math.min(...hits.map(h => h.s[0])), last = Math.max(...hits.map(h => h.s[1]))
+    const end = hits.map(h => h.p.endlag).filter(v => v !== undefined).at(-1)
+    const recovery = Math.max(1, Math.round(scalar(end, 15)))
+    if (!num(scalar(end))) gaps.push('No single recovery is published, so 15 frames stands in')
+    g = fromCounts(slot, [Math.max(1, first - 1), last - first + 1, recovery], [Math.min(2, Math.max(1, first - 1)), Math.min(2, last - first + 1), Math.min(2, recovery)], scalar(variant.parts.find(p => p.landing !== undefined)?.landing, 0))
+    if (num(end?.hit) && num(end?.whiff) && end.whiff > end.hit) g.windows[2].AG_WINDOW_HAS_WHIFFLAG = 1
+    const groups = [...new Set(hits.map(h => h.group))]
+    hits.forEach((h, n) => g.boxes.push(refBox(h.p, 2, { HG_WINDOW_CREATION_FRAME: h.s[0] - first, HG_LIFETIME: h.s[1] - h.s[0] + 1, HG_HITBOX_GROUP: groups.indexOf(h.group) + 1, HG_HITBOX_X: 30 + (n % 3) * 12 })))
+  }
+  const left = variant.parts.filter(p => !used.has(p)).map(p => p.part || 'an unnamed part')
+  if (left.length) gaps.push('Not copied, because its timing depends on play: ' + [...new Set(left)].join(', '))
+  if ([...used].some(p => p.active?.loop || p.active?.soonest?.loop)) gaps.push('It can repeat. Only the first pass is copied')
+  if ([...used].some(oddPause)) gaps.push('One hitpause growth value looks like a typing error in the source, so it was left at 0')
+  if ([...used].some(p => p.asdiModifier !== undefined)) gaps.push('It changes how far the target can steer during hitpause, which is not copied')
+  return { grid: g, gaps }
+}
+export const fromReference = (slot, variant) => readReference(slot, variant).grid
 
 /* ---------- combat math ---------- */
 export const knockback = (b, pct, adj) => (b.HG_BASE_KNOCKBACK || 0) + (b.HG_KNOCKBACK_SCALING || 0) * pct * adj * .12
@@ -275,9 +322,9 @@ export class Sim {
   reset() {
     const [width, side, top, bottom] = STAGES[this.stageName]
     this.stage = { half: width / 2, side, top, bottom }
-    this.frame = 0; this.prev = { ...NONE }; this.shots = []; this.log = []; this.kos = 0; this.falls = 0
+    this.frame = 0; this.prev = { ...NONE }; this.shots = []; this.sparks = []; this.log = []; this.kos = 0; this.falls = 0
     this.p = { x: -80, y: 0, h: 0, v: 0, dir: 1, state: 'idle', t: 0, jumps: 0, slot: null, win: 0, wt: 0, groups: new Set(), hit: false, stop: 0, charge: 0, buffer: null, usedUp: false, ground: true }
-    this.d = { x: 60, y: 0, h: 0, v: 0, pct: this.hold ?? 0, stun: 0, stop: 0, ground: true, combo: 0, comboDamage: 0, flash: 0 }
+    this.d = { x: 60, y: 0, h: 0, v: 0, pct: this.hold ?? 0, stun: 0, stop: 0, ground: true, combo: 0, comboDamage: 0, flash: 0, lock: 0 }
   }
   set(state) { this.p.state = state; this.p.t = 0 }
   act(slot) {
@@ -392,7 +439,7 @@ export class Sim {
     const stopHere = g.chain?.includes(p.win + 1)
     if (edge.attack && (stopHere || w.AG_WINDOW_CANCEL_TYPE === 1)) p.chained = true
     if (edge.special && w.AG_WINDOW_CANCEL_TYPE === 2) p.chained = true
-    if (p.chained && p.wt >= (w.AG_WINDOW_CANCEL_FRAME || 0) && (stopHere || w.AG_WINDOW_CANCEL_TYPE)) return this.next(true)
+    if (p.chained && p.wt + 1 >= (w.AG_WINDOW_CANCEL_FRAME || 0) && (stopHere || w.AG_WINDOW_CANCEL_TYPE)) return this.next(true)
     const len = Math.floor(w.AG_WINDOW_LENGTH * (w.AG_WINDOW_HAS_WHIFFLAG && !p.hit ? 1.5 : 1))
     if (++p.wt < len) return
     if (g.attack.AG_STRONG_CHARGE_WINDOW === p.win + 1 && i.strong && p.charge < 60) { p.charge++; p.wt = len - 1; return }
@@ -447,11 +494,14 @@ export class Sim {
     return o.x + b.HG_WIDTH / 2 > left && o.x - b.HG_WIDTH / 2 < right && o.y + b.HG_HEIGHT / 2 > top && o.y - b.HG_HEIGHT / 2 < d.y
   }
   contact() {
-    const p = this.p, d = this.d, ground = b => !b.HG_GROUNDEDNESS || (b.HG_GROUNDEDNESS === 1) === d.ground
+    const p = this.p, d = this.d
+    if (d.lock > 0) { d.lock--; return }
+    const ground = b => !b.HG_GROUNDEDNESS || (b.HG_GROUNDEDNESS === 1) === d.ground
     const strike = this.active().filter(o => ground(o.b) && !(o.b.HG_HITBOX_GROUP === -1 ? p.groups.has(100 + o.n) : p.groups.has(o.b.HG_HITBOX_GROUP)) && this.touches(o)).sort((a, b) => b.b.HG_PRIORITY - a.b.HG_PRIORITY)[0]
     if (strike) {
       p.groups.add(strike.b.HG_HITBOX_GROUP === -1 ? 100 + strike.n : strike.b.HG_HITBOX_GROUP)
-      p.hit = true; this.hurt(strike.b, p.dir, p.slot, p.x); p.stop = this.d.stop
+      p.hit = true; this.hurt(strike.b, p.dir, p.slot, p.x); p.stop = hitpause(strike.b, d.pct)
+      if (d.lock) return
     }
     for (const o of this.shots) if (!o.done && o.t > 0 && ground(o.b) && this.touches(o)) { o.done = true; this.hurt(o.b, o.dir, 'projectile', o.x); if (!o.b.HG_PROJECTILE_ENEMY_BEHAVIOR) o.t = 1e9 }
   }
@@ -464,7 +514,9 @@ export class Sim {
     if ([3, 6, 8].includes(b.HG_ANGLE_FLIPPER)) dir = Math.sign(d.x - from) || dir
     d.h = Math.cos(a) * kb * dir; d.v = -Math.sin(a) * kb
     if (d.ground && d.v > 0) d.v = -d.v * .8
-    d.stun = hitstun(b, d.pct, this.targetAdj); d.stop = hitpause(b, d.pct); d.flash = 6
+    d.stun = hitstun(b, d.pct, this.targetAdj); d.stop = Math.max(0, hitpause(b, d.pct) + (b.HG_EXTRA_HITPAUSE || 0)); d.flash = 6; d.lock = b.HG_HIT_LOCKOUT || 0
+    if (b.HG_VISUAL_EFFECT?.effect) this.sparks.push({ name: b.HG_VISUAL_EFFECT.effect, x: d.x, y: d.y - this.size.h / 2, dir, at: this.frame })
+    if (this.sparks.length > 12) this.sparks.shift()
     if (d.v < 0) d.ground = false
     this.log.unshift({ frame: this.frame, slot, damage: b.HG_DAMAGE, pct: d.pct, kb: Math.round(kb * 10) / 10, stun: d.stun, combo: d.combo })
     this.log.length = Math.min(this.log.length, 8)
@@ -637,7 +689,7 @@ function configIni(d) {
   if (bg) ['red', 'green', 'blue'].forEach((k, i) => rows.push(['bg ' + k, bg[i]]))
   return '[general]\r\n' + rows.map(([k, v]) => `${k}="${quote(v)}"`).join('\r\n') + '\r\n'
 }
-function initGml(d, stats, standIns, frames) {
+function initGml(d, stats, standIns, frames, effects) {
   const note = k => standIns.includes(k) ? ' // stand-in: cast middle value' : ''
   const split = n => n >= 3 ? [1, n - 2, 1] : [1, 1, 1]
   const out = ['// Generated by Fighter Studio from fighter.json. Put lasting custom code in the project folder under custom/scripts.', '', 'hurtbox_spr = asset_get("ex_guy_hurt_box");', 'crouchbox_spr = asset_get("ex_guy_crouch_box");', 'air_hurtbox_spr = -1;', 'hitstun_hurtbox_spr = -1;', '', `char_height = ${d.body?.height || 59};`]
@@ -649,6 +701,7 @@ function initGml(d, stats, standIns, frames) {
   const c = split(frames('crouch')); out.push('', '// Drawings in each part of an animation', `crouch_startup_frames = ${c[0]};`, `crouch_active_frames = ${c[1]};`, `crouch_recovery_frames = ${c[2]};`)
   for (const [k, a] of [['dodge', 'parry'], ['techroll', 'roll_forward'], ['air_dodge', 'airdodge'], ['roll_forward', 'roll_forward'], ['roll_back', 'roll_backward']]) split(frames(a)).forEach((n, i) => out.push(`${k}_${['startup', 'active', 'recovery'][i]}_frames = ${n};`))
   out.push('wall_frames = 1;', `tech_active_frames = ${Math.max(1, frames('tech') - 1)};`, 'tech_recovery_frames = 1;', '', '// Built-in sounds', ...Object.entries(SOUNDS).map(([k, v]) => `${k} = asset_get("${v}");`), '', `bubble_x = ${stats.bubble_x};`, `bubble_y = ${stats.bubble_y};`)
+  if (effects.length) out.push('', '// Hit effects, and how many game frames each one lasts', ...effects.map(([n, t]) => `vfx_${n} = hit_fx_create(sprite_get("${n}"), ${t});`))
   return out.join('\n') + '\n'
 }
 export function colorsGml(d) {
@@ -716,7 +769,7 @@ export async function buildFighter(project, cast, { art = new Map(), custom = ne
   const draw = async (name, n, g, mask) => { files.set(`sprites/${name}_strip${n}.png`, await png(standInStrip(name.replace(/_hurt$/, ''), n, g, mask), deflate)); origins.push([name, CELL.ox, CELL.oy]) }
   for (const [name, n] of Object.entries(ANIMS)) if (used[name]) place(name); else { await draw(name, n); standIns.push(`${name} animation`) }
   for (const name of OPTIONAL_ANIMS) if (used[name]) place(name)
-  const chains = [], shots = new Set()
+  const chains = [], shots = new Set(), sparks = new Map()
   for (const slot of SLOTS) {
     const m = d.moves[slot], custom_ = custom.has(`scripts/attacks/${slot}.gml`), issues = moveProblems(slot, m, fields)
     if (issues.length) { errors.push(...issues.map(t => `${LABEL[slot]} ${t}`)); continue }
@@ -729,7 +782,16 @@ export async function buildFighter(project, cast, { art = new Map(), custom = ne
     if (g?.chain?.length) chains.push([slot, g])
     if (m.mode === 'grid' && slot !== 'taunt' && !g.boxes.length) notes.push(`${LABEL[slot]} has no hitbox`)
     if (m.mode === 'grid') g.boxes.forEach((b, i) => { if (!b.HG_DAMAGE && !b.HG_BASE_KNOCKBACK) notes.push(`${LABEL[slot]}: hitbox ${i + 1} has no damage and no knockback`) })
-    for (const b of g?.boxes || []) if (b.HG_PROJECTILE_SPRITE) shots.add(b.HG_PROJECTILE_SPRITE.sprite)
+    for (const b of g?.boxes || []) {
+      if (b.HG_PROJECTILE_SPRITE) shots.add(b.HG_PROJECTILE_SPRITE.sprite)
+      for (const k of ['HG_VISUAL_EFFECT', 'HG_PROJECTILE_DESTROY_EFFECT']) {
+        const e = b[k]?.effect
+        if (!e || sparks.has(e)) continue
+        if (!used[e]) { errors.push(`${LABEL[slot]} uses the effect ${e}, but there is no ${e} strip in the art`); continue }
+        if (!d.effects?.[e]?.length) notes.push(`${e}: no effect length set, so each drawing shows for 3 frames`)
+        sparks.set(e, d.effects?.[e]?.length || used[e].frames * 3)
+      }
+    }
     if (used[slot]) {
       if (used[slot].frames !== n && g) errors.push(`${LABEL[slot]} uses ${n} drawings but ${used[slot].file} has ${used[slot].frames}`)
       place(slot)
@@ -743,7 +805,7 @@ export async function buildFighter(project, cast, { art = new Map(), custom = ne
   const r = resolveStats(d, cast)
   if (r.standIns.length) standIns.push(`${r.standIns.length} movement values, set to the middle of the 18-fighter cast`)
   files.set('config.ini', configIni(d))
-  files.set('scripts/init.gml', initGml(d, r.stats, r.standIns, a => used[a]?.frames || ANIMS[a]))
+  files.set('scripts/init.gml', initGml(d, r.stats, r.standIns, a => used[a]?.frames || ANIMS[a], [...sparks]))
   files.set('scripts/load.gml', '// Origins. Generated by Fighter Studio.\n' + origins.map(([n, x, y]) => `sprite_change_offset("${n}", ${x}, ${y});`).join('\n') + '\n')
   files.set('scripts/colors.gml', colorsGml(d))
   if (chains.length) files.set('scripts/attack_update.gml', attackUpdate(chains))
@@ -753,6 +815,7 @@ export async function buildFighter(project, cast, { art = new Map(), custom = ne
     if (path === 'scripts/attack_update.gml' && chains.length) { data instanceof Uint8Array ? files.set(path, files.get(path) + '\n// From custom/scripts/attack_update.gml\n' + new TextDecoder().decode(data)) : files.set(path, files.get(path) + '\n// From custom/scripts/attack_update.gml\n' + data); notes.push('custom attack_update.gml was added after the generated combo code'); continue }
     files.set(path, data)
   }
+  for (const [n, e] of Object.entries(d.effects || {})) if (used[n] && e.id) { notes.push(`${n} comes from the PixelFX effect ${e.id} (MIT, Copyright (c) 2026 Patch and Hugo Duprez). Credit it on your Workshop page`) }
   const designed = SLOTS.filter(s => d.moves[s].mode !== 'undecided').length
   return { folder: slug(d.name), files, errors, standIns, notes, designed }
 }

@@ -173,6 +173,7 @@ def build(p,out):
             write(out/"attacks"/(slot+".gml"),code)
             lines.extend([f'### {slot} · grid',m['action'],m['response']])
             if m['grid'].get('chain'):lines.append('Combo · stops after window '+', '.join(map(str,m['grid']['chain']))+' unless attack is pressed again. Fighter Studio writes the matching attack_update.gml.')
+            for name in sorted({v['effect'] for b in m['grid']['boxes'] for v in b.values() if isinstance(v,dict) and 'effect' in v}):lines.append(f'Effect · needs vfx_{name} = hit_fx_create(sprite_get("{name}"), LENGTH); in init.gml. Fighter Studio writes it.')
             frames.append([slot,"grid","","","",total,"","","","","",n])
             for suffix in ("","_hurt"):
                 art.append(["sprites",f"{slot}{suffix}_strip{n}.png",n,"verify window ranges"])

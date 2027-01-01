@@ -34,14 +34,19 @@ const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn(
     const art = path.join(dir, 'idle_strip2.png'); fs.writeFileSync(art, await core.png(core.standInStrip('idle', 2), cli.deflate))
     await tab(p, 'art'); await p.setInputFiles('main input[type=file]', art); await p.waitForSelector('text=Remove this strip')
     const grab = async sel => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); const f = path.join(dir, d.suggestedFilename()); await d.saveAs(f); return f }
+    // Find an effect, recolor it, add it, and use it on a hitbox and a projectile.
+    await tab(p, 'effects'); await p.fill('[aria-label="Search effects"]', 'hit spark'); await p.click('.picks button:text-is("Hit spark")'); await p.waitForSelector('text=game frames'); await p.fill('[aria-label="Color 3"]', '#22cc88'); await set(p, 'fxn', 6); await set(p, 'fxname', 'fx_hit')
+    await p.click('text=Add to this fighter'); await p.waitForSelector('h2:text("In this fighter")')
+    await tab(p, 'moves'); await p.selectOption('[data-id=bvfx]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bvfx]') === 'fx_hit', 'hit effect')
+    await p.click('text=Duplicate'); await p.click('text=This is a projectile'); await p.selectOption('[data-id=bart]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bart]') === 'fx_hit', 'projectile picture')
     await tab(p, 'build'); await p.waitForSelector('button.go:not([disabled])')
     const raw = async b => new Uint8Array(require('node:zlib').inflateRawSync(b)), fighter = await core.unzip(new Uint8Array(fs.readFileSync(await grab('text=Download the fighter folder'))), raw)
-    assert(fighter.has('fixture/config.ini') && fighter.has('fixture/scripts/attacks/fair.gml') && fighter.has('fixture/sprites/idle_strip2.png'))
+    assert(fighter.has('fixture/config.ini') && fighter.has('fixture/scripts/attacks/fair.gml') && fighter.has('fixture/sprites/idle_strip2.png') && fighter.has('fixture/sprites/fx_hit_strip6.png')); assert.match(Buffer.from(fighter.get('fixture/scripts/init.gml')).toString(), /vfx_fx_hit = hit_fx_create/)
     // The work survives a reload, and a saved project opens elsewhere.
     const saved = await grab('#save'); await until(async () => /Kept/.test(await p.textContent('#saved')), 'autosave'); await p.reload(); await until(async () => await p.textContent('#title') === 'Fixture', 'restore')
     const q = await open(page, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await q.setInputFiles('#file', saved); await until(async () => await q.textContent('#title') === 'Fixture', 'open project')
     // Phone layout, every tab, and touch controls.
-    for (const t of ['fighter', 'movement', 'moves', 'art', 'build', 'play']) { await tab(q, t); await q.waitForTimeout(120); assert(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow in ' + t) }
+    for (const t of ['fighter', 'movement', 'moves', 'art', 'effects', 'build', 'play']) { await tab(q, t); await q.waitForTimeout(120); assert(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow in ' + t) }
     assert(await q.isVisible('.pad')); await q.dispatchEvent('.pad button[aria-label=attack]', 'pointerdown', { pointerId: 1 }).catch(() => {}); errors.splice(0, errors.length, ...errors.filter(e => !/setPointerCapture/.test(e)))
 
     // Live: the page and the files on disk follow each other, and a clash asks.
