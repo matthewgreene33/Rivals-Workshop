@@ -40,6 +40,9 @@ const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn(
     // An effect that wraps a body uses the loaded idle, and can go back to the plain figure.
     await p.fill('[aria-label="Search effects"]', 'frozen'); await p.click('.picks button:text-is("Frozen")'); await p.waitForSelector('text=first idle drawing'); await until(async () => /pixels/.test(await p.textContent('.fx canvas ~ .note')), 'body effect')
     await p.click('text=Add to this fighter'); await p.click('text=Fit my idle drawing'); await set(p, 'fxname', 'fx_plain'); await p.click('text=Add to this fighter'); await p.waitForSelector('.fx ~ section :text("fx_plain")')
+    // Size, text and variation change the drawing and are saved with it.
+    await p.fill('[aria-label="Search effects"]', 'damage number'); await p.click('.picks button:text-is("Damage number")'); await set(p, 'fxo_text', '123456'); await p.click('text=Another variation'); assert.equal(await p.inputValue('[data-id=fxo_seed]'), '3'); assert.equal(await p.inputValue('[data-id=fxo_text]'), '123456'); assert(!/null|undefined/.test(await p.textContent('.fx')))
+    await set(p, 'fxname', 'fx_ow'); await p.waitForTimeout(150); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); await p.click('text=Add to this fighter'); await p.waitForSelector('.fx ~ section :text("fx_ow")')
     await tab(p, 'moves'); await p.selectOption('[data-id=bvfx]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bvfx]') === 'fx_hit', 'hit effect')
     await p.click('text=Duplicate'); await p.click('text=This is a projectile'); await p.selectOption('[data-id=bart]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bart]') === 'fx_hit', 'projectile picture')
     await tab(p, 'build'); await p.waitForSelector('button.go:not([disabled])')

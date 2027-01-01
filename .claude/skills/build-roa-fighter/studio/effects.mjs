@@ -7,7 +7,8 @@ export function effectLibrary(sources) {
     return loaded[path]
   }
   const ids = Object.keys(sources).filter(p => p.startsWith('fx/') && !/\/_/.test(p)).map(p => p.slice(3, -3)).sort()
-  return { ids, body: id => /\b(o|opts)\.actor\b/.test(sources[`fx/${id}.js`]), core: () => req('core/index.js'), mod: id => req(`fx/${id}.js`), meta: id => ({ fps: 30, loop: false, duration: 1, tags: [], options: {}, ...req(`fx/${id}.js`).meta }) }
+  // Some effects remember the last body by its size, so each body gets a clean copy.
+  return { ids, fresh: () => effectLibrary(sources), body: id => /\b(o|opts)\.actor\b/.test(sources[`fx/${id}.js`]), core: () => req('core/index.js'), mod: id => req(`fx/${id}.js`), meta: id => ({ fps: 30, loop: false, duration: 1, tags: [], options: {}, ...req(`fx/${id}.js`).meta }) }
 }
 const screen = m => m.size[0] >= 320 && Math.abs(m.size[0] / m.size[1] - 16 / 9) < .05
 // Ease light out near the canvas edge so a glow never shows as a box. Same curve as the PixelFX tools.
@@ -31,16 +32,39 @@ export function bodyFrom({ w, h, data }, origin, scale = 1) {
   return { mask: { w: bw, h: bh, data: mask }, pixels, x, y, w: bw, h: bh, k: 2, head: [mid, y], chest: [mid, y + Math.round(bh * .32)] }
 }
 export const usualDrawings = meta => Math.max(2, Math.min(meta.loop ? 12 : 16, Math.round(meta.duration * meta.fps)))
+// What can be changed about an effect besides its colors. Sizes stay between a quarter and double, so the drawing still holds together.
+const WORDS = { seed: 'Variation', from: 'Starts at', to: 'Ends at', text: 'Text', label: 'Label', title: 'Title', word: 'Last word', floor: 'Show the floor', ledge: 'Show the ledge', source: 'Show where it comes from', stone: 'Show the stone', aim: 'Aim, in radians' }
+export const effectControls = meta => Object.entries(meta.options).filter(([, v]) => ['number', 'boolean'].includes(typeof v) || typeof v === 'string' && v[0] !== '#').map(([key, v]) => {
+  const kind = typeof v === 'string' ? 'text' : typeof v === 'boolean' ? 'yes' : 'number', whole = Number.isInteger(v) && v > 2, c = { key, kind, value: v, label: WORDS[key] || key[0].toUpperCase() + key.slice(1) }
+  if (kind !== 'number') return c
+  if (key === 'seed') return { ...c, min: 1, max: 9999, step: 1 }
+  if (key === 'aim') return { ...c, min: -3.2, max: 3.2, step: .1 }
+  if (key === 'side') return { ...c, min: -1, max: 1, step: 2 }
+  return { ...c, min: whole ? Math.max(1, Math.round(v / 4)) : Number((v / 4).toFixed(2)), max: Number((v * 2).toFixed(2)), step: whole ? 1 : .05 }
+})
+export function effectOptions(meta, options) {
+  const all = effectControls(meta)
+  for (const [k, v] of Object.entries(options)) {
+    const c = all.find(c => c.key === k); if (!c) continue
+    if (c.kind === 'number' && !(typeof v === 'number' && v >= c.min && v <= c.max)) throw Error(`${c.label} goes from ${c.min} to ${c.max}`)
+    if (c.kind === 'text' && !(typeof v === 'string' && v.length <= 24)) throw Error(`${c.label} can be up to 24 characters`)
+    if (c.kind === 'yes' && typeof v !== 'boolean') throw Error(`${c.label} is yes or no`)
+  }
+}
 // One transparent strip, cropped to what is drawn, with the effect's own pivot and its length in game frames.
 export function renderEffect(lib, id, { drawings, options = {}, scale = 1, crop = true, body } = {}) {
   if (!lib.ids.includes(id)) throw Error('Unknown effect ' + id)
+  if (body) lib = lib.fresh()
   const meta = lib.meta(id), { createFx, createFrame, clearFrame, composite } = lib.core(), [mw, mh] = meta.size, n = drawings || usualDrawings(meta)
   const known = { ...meta.options, palette: 1, seed: 1 }
   for (const k of Object.keys(options)) if (!Object.hasOwn(known, k)) throw Error(`${id} has no option ${k}`)
+  effectOptions(meta, options)
   if (!Number.isInteger(n) || n < 1 || n > 120) throw Error('Use 1 to 120 drawings')
   if (![1, 2].includes(scale)) throw Error('Pixel size is 1 or 2')
   // Room for a body larger than the plain one, which is 24 by 38. Cropping takes back what stays empty.
-  const pad = body ? Math.max(0, body.w - 24, body.h - 38, -12 - body.x, body.x + body.w - 12, -38 - body.y, body.y + body.h) : 0, w = mw + pad * 2, h = mh + pad * 2, origin = meta.origin.map(v => v + pad)
+  // An option that makes the effect bigger, or longer text, gets more room too.
+  const grown = effectControls(meta).reduce((g, c) => { const v = options[c.key]; return v === undefined ? g : c.kind === 'text' ? g + Math.max(0, v.length - c.value.length) * 12 : c.kind === 'number' && !['seed', 'aim', 'side'].includes(c.key) && v > c.value ? g + Math.ceil(Math.max(mw, mh) * (v / c.value - 1) / 2) : g }, 0)
+  const pad = Math.min(200, grown) + (body ? Math.max(0, body.w - 24, body.h - 38, -12 - body.x, body.x + body.w - 12, -38 - body.y, body.y + body.h) : 0), w = mw + pad * 2, h = mh + pad * 2, origin = meta.origin.map(v => v + pad)
   const fx = createFx({ ...lib.mod(id), meta }, { x: origin[0], y: origin[1], ...options, ...(body && { actor: body }) }), f = createFrame(w, h), frames = []
   for (let i = 0; i < n; i++) {
     if (i) fx.update(meta.duration / n)

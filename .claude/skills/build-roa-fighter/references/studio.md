@@ -1,4 +1,6 @@
-# Work together in Fighter Studio
+# The shared view: Fighter Studio
+
+The fighter is filled out in [conversation](conversation.md). Use this page to show it, let the creator play it and take back anything they change.
 
 One page for the whole fighter: Fighter, Movement, Moves, Play, Art, Effects and Build. It reads and writes the same fighter.json as forge.py. The creator decides in the page, and the assistant edits the same file. Nothing in it proposes a design.
 
@@ -7,7 +9,7 @@ One page for the whole fighter: Fighter, Movement, Moves, Play, Art, Effects and
 | Where | How |
 |---|---|
 | Claude Code on the creator's computer | `node scripts/studio.mjs open PROJECT`, run in the background. Give the creator the full printed address. The page and the folder follow each other. If both change at once the page asks which to keep |
-| A chat or a remote machine | `node scripts/studio.mjs page PROJECT NEW_FILE.html` and hand over the file. Ask for the saved project ZIP back. Unpack it into a new folder and read fighter.json |
+| A chat or a remote machine | `node scripts/studio.mjs page PROJECT NEW_FILE.html` and hand over the file. If they changed something in it, ask for the saved project ZIP or the copied design. `studio.mjs take PROJECT FILE` brings it in and lists what changed |
 | No assistant | Open docs/Fighter-Studio.html. It starts blank and keeps the work in that browser |
 
 Node 18+ is needed only for the commands. Read fighter.json again before editing it, because the creator may have changed it in the page.
@@ -17,7 +19,8 @@ Node 18+ is needed only for the commands. Read fighter.json again before editing
 Run from the skill folder. Outputs must be new paths.
 
 - `studio.mjs numbers PROJECT` lists first hit, total, damage, KO estimates and advantage for every move. Answer "is this too slow?" from this and frames.py.
-- `studio.mjs look PROJECT MOVE NEW.png` draws the poses with hitboxes. Look at it after editing a hitbox.
+- `studio.mjs look PROJECT MOVE NEW.png` draws the move with its hitboxes, using the creator's strip when there is one. Look at it yourself after editing a hitbox, then show it.
+- `next`, `set`, `timing`, `hit`, `copy`, `later`, `undo` and `take` are in the conversation guide.
 - `studio.mjs fighter PROJECT NEW_DIR` writes a folder in the game's layout plus REPORT.md. Run forge.py check on the folder inside. Tell the creator every stand-in the report names.
 
 ## Effects
@@ -41,6 +44,7 @@ An undecided movement value uses the middle of the 18-fighter cast. Undecided mo
 | fighter.json | Every decision |
 | art/NAME_stripN.png | Approved strips, such as idle_strip8.png, jab_strip6.png and jab_hurt_strip6.png. Interface images use plain names such as portrait.png |
 | custom/scripts, custom/sprites, custom/sounds | Hand-written work. Copied last, so it replaces a generated file of the same name. custom/scripts/attack_update.gml is added after generated combo code instead |
+| history/ | The design before each change, for undo |
 | removed-art/ | Strips removed in the page while it was open on the folder. Nothing is deleted |
 
 Put lasting code in custom/, never in a build. Generated init.gml, load.gml, colors.gml and attacks are rewritten each time.
@@ -62,4 +66,4 @@ Play is a sketch for feel and comparison. It has no platforms, parry, charge dam
 
 ## Changing the Studio
 
-Edit studio/ (core.mjs rules, app.js page, style.css, page.html), then run `python tools/build_studio.py` from the repository root. It refreshes both copies of the page and the cast table.
+Edit studio/ (core.mjs rules, chat.mjs conversation edits, effects.mjs, app.js page, style.css, page.html), then run `python tools/build_studio.py` from the repository root. It refreshes both copies of the page and the cast table.

@@ -895,7 +895,8 @@ function effectLibrary(sources) {
     return loaded[path]
   }
   const ids = Object.keys(sources).filter(p => p.startsWith('fx/') && !/\/_/.test(p)).map(p => p.slice(3, -3)).sort()
-  return { ids, body: id => /\b(o|opts)\.actor\b/.test(sources[`fx/${id}.js`]), core: () => req('core/index.js'), mod: id => req(`fx/${id}.js`), meta: id => ({ fps: 30, loop: false, duration: 1, tags: [], options: {}, ...req(`fx/${id}.js`).meta }) }
+  // Some effects remember the last body by its size, so each body gets a clean copy.
+  return { ids, fresh: () => effectLibrary(sources), body: id => /\b(o|opts)\.actor\b/.test(sources[`fx/${id}.js`]), core: () => req('core/index.js'), mod: id => req(`fx/${id}.js`), meta: id => ({ fps: 30, loop: false, duration: 1, tags: [], options: {}, ...req(`fx/${id}.js`).meta }) }
 }
 const screen = m => m.size[0] >= 320 && Math.abs(m.size[0] / m.size[1] - 16 / 9) < .05
 // Ease light out near the canvas edge so a glow never shows as a box. Same curve as the PixelFX tools.
@@ -919,16 +920,39 @@ function bodyFrom({ w, h, data }, origin, scale = 1) {
   return { mask: { w: bw, h: bh, data: mask }, pixels, x, y, w: bw, h: bh, k: 2, head: [mid, y], chest: [mid, y + Math.round(bh * .32)] }
 }
 const usualDrawings = meta => Math.max(2, Math.min(meta.loop ? 12 : 16, Math.round(meta.duration * meta.fps)))
+// What can be changed about an effect besides its colors. Sizes stay between a quarter and double, so the drawing still holds together.
+const WORDS = { seed: 'Variation', from: 'Starts at', to: 'Ends at', text: 'Text', label: 'Label', title: 'Title', word: 'Last word', floor: 'Show the floor', ledge: 'Show the ledge', source: 'Show where it comes from', stone: 'Show the stone', aim: 'Aim, in radians' }
+const effectControls = meta => Object.entries(meta.options).filter(([, v]) => ['number', 'boolean'].includes(typeof v) || typeof v === 'string' && v[0] !== '#').map(([key, v]) => {
+  const kind = typeof v === 'string' ? 'text' : typeof v === 'boolean' ? 'yes' : 'number', whole = Number.isInteger(v) && v > 2, c = { key, kind, value: v, label: WORDS[key] || key[0].toUpperCase() + key.slice(1) }
+  if (kind !== 'number') return c
+  if (key === 'seed') return { ...c, min: 1, max: 9999, step: 1 }
+  if (key === 'aim') return { ...c, min: -3.2, max: 3.2, step: .1 }
+  if (key === 'side') return { ...c, min: -1, max: 1, step: 2 }
+  return { ...c, min: whole ? Math.max(1, Math.round(v / 4)) : Number((v / 4).toFixed(2)), max: Number((v * 2).toFixed(2)), step: whole ? 1 : .05 }
+})
+function effectOptions(meta, options) {
+  const all = effectControls(meta)
+  for (const [k, v] of Object.entries(options)) {
+    const c = all.find(c => c.key === k); if (!c) continue
+    if (c.kind === 'number' && !(typeof v === 'number' && v >= c.min && v <= c.max)) throw Error(`${c.label} goes from ${c.min} to ${c.max}`)
+    if (c.kind === 'text' && !(typeof v === 'string' && v.length <= 24)) throw Error(`${c.label} can be up to 24 characters`)
+    if (c.kind === 'yes' && typeof v !== 'boolean') throw Error(`${c.label} is yes or no`)
+  }
+}
 // One transparent strip, cropped to what is drawn, with the effect's own pivot and its length in game frames.
 function renderEffect(lib, id, { drawings, options = {}, scale = 1, crop = true, body } = {}) {
   if (!lib.ids.includes(id)) throw Error('Unknown effect ' + id)
+  if (body) lib = lib.fresh()
   const meta = lib.meta(id), { createFx, createFrame, clearFrame, composite } = lib.core(), [mw, mh] = meta.size, n = drawings || usualDrawings(meta)
   const known = { ...meta.options, palette: 1, seed: 1 }
   for (const k of Object.keys(options)) if (!Object.hasOwn(known, k)) throw Error(`${id} has no option ${k}`)
+  effectOptions(meta, options)
   if (!Number.isInteger(n) || n < 1 || n > 120) throw Error('Use 1 to 120 drawings')
   if (![1, 2].includes(scale)) throw Error('Pixel size is 1 or 2')
   // Room for a body larger than the plain one, which is 24 by 38. Cropping takes back what stays empty.
-  const pad = body ? Math.max(0, body.w - 24, body.h - 38, -12 - body.x, body.x + body.w - 12, -38 - body.y, body.y + body.h) : 0, w = mw + pad * 2, h = mh + pad * 2, origin = meta.origin.map(v => v + pad)
+  // An option that makes the effect bigger, or longer text, gets more room too.
+  const grown = effectControls(meta).reduce((g, c) => { const v = options[c.key]; return v === undefined ? g : c.kind === 'text' ? g + Math.max(0, v.length - c.value.length) * 12 : c.kind === 'number' && !['seed', 'aim', 'side'].includes(c.key) && v > c.value ? g + Math.ceil(Math.max(mw, mh) * (v / c.value - 1) / 2) : g }, 0)
+  const pad = Math.min(200, grown) + (body ? Math.max(0, body.w - 24, body.h - 38, -12 - body.x, body.x + body.w - 12, -38 - body.y, body.y + body.h) : 0), w = mw + pad * 2, h = mh + pad * 2, origin = meta.origin.map(v => v + pad)
   const fx = createFx({ ...lib.mod(id), meta }, { x: origin[0], y: origin[1], ...options, ...(body && { actor: body }) }), f = createFrame(w, h), frames = []
   for (let i = 0; i < n; i++) {
     if (i) fx.update(meta.duration / n)
@@ -1351,7 +1375,7 @@ function effectsTab() {
   const show = () => {
     const words = o.find.toLowerCase().split(/\s+/).filter(Boolean), hit = library.ids.filter(id => { if (o.group && !id.startsWith(o.group + '/')) return false; const m = library.meta(id), all = [id, m.name, m.desc, ...m.tags].join(' ').toLowerCase(); return words.every(w => all.includes(w)) })
     count.textContent = `${hit.length} of ${library.ids.length}`
-    list.replaceChildren(...hit.map(id => h('button', { 'aria-current': id === o.id ? 'true' : null, onclick: e => { Object.assign(o, { id, name: 'fx_' + id.split('/')[1].replaceAll('-', '_'), drawings: null, length: null, scale: o.scale || 1, palette: null }); list.querySelector('[aria-current]')?.removeAttribute('aria-current'); e.currentTarget.setAttribute('aria-current', 'true'); side.replaceChildren(detail()); if (matchMedia('(max-width:820px)').matches) side.scrollIntoView({ block: 'start' }) } }, library.meta(id).name)))
+    list.replaceChildren(...hit.map(id => h('button', { 'aria-current': id === o.id ? 'true' : null, onclick: e => { Object.assign(o, { id, name: 'fx_' + id.split('/')[1].replaceAll('-', '_'), drawings: null, length: null, scale: o.scale || 1, palette: null, set: {} }); list.querySelector('[aria-current]')?.removeAttribute('aria-current'); e.currentTarget.setAttribute('aria-current', 'true'); side.replaceChildren(detail()); if (matchMedia('(max-width:820px)').matches) side.scrollIntoView({ block: 'start' }) } }, library.meta(id).name)))
   }
   const side = h('div'); if (o.id) side.append(detail()); show()
   const mine = Object.entries(project.effects || {}).filter(([n]) => images.has(n))
@@ -1367,11 +1391,12 @@ function effectsTab() {
   }
   function detail() {
     const id = o.id, m = library.meta(id), base = m.options.palette, usual = usualDrawings(m), wraps = library.body(id), idle = wraps && images.has('idle')
-    const options = () => ({ drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {}, body: idle && !o.plain ? idleBody() : null })
+    const controls = effectControls(m), pick = (c, v) => { if (v === c.value) delete o.set[c.key]; else o.set[c.key] = v; make() }
+    const options = () => ({ drawings: o.drawings || usual, scale: o.scale, options: { ...o.set, ...(o.palette && { palette: o.palette }) }, body: idle && !o.plain ? idleBody() : null })
     const cv = h('canvas', { class: 'stage', style: 'height:300px;object-fit:contain' }), facts = h('p', { class: 'note' }), box = h('section', { class: 'panel stack' })
     let made, t0 = performance.now(), wait
     const make = () => { clearTimeout(wait); wait = setTimeout(() => {
-      try { made = renderEffect(library, id, options()) } catch (e) { return status(e.message) }
+      try { made = renderEffect(library, id, options()) } catch (e) { if (idle && !o.plain) { o.plain = true; side.replaceChildren(detail()); return status('This effect cannot wrap your idle drawing, so it uses a plain figure') } return status(e.message) }
       if (o.length) made.length = o.length
       const c = surface(made.w, made.h); c.getContext('2d').putImageData(new ImageData(made.data, made.w, made.h), 0, 0); made.c = c; cv.width = made.frame; cv.height = made.h; 
       facts.textContent = `${made.frame} × ${made.h} pixels, ${made.n} drawings, ${made.length} game frames${made.loop ? ', repeats' : ''}.`; facts.className = 'note' + (made.w > WIDE ? ' warn' : ''); if (made.w > WIDE) facts.textContent += ` The strip is ${made.w} pixels wide, which some computers cannot load. Use fewer drawings.`
@@ -1382,16 +1407,18 @@ function effectsTab() {
       const bad = effectName(o.name, [...Object.keys(ANIMS), ...SLOTS, ...Object.keys(UI_IMAGES), ...images.keys()]); if (bad) return status(bad)
       const r = renderEffect(library, id, options()), file = `${o.name}_strip${r.n}.png`
       art.set(file, await png(r, deflate)); live?.dirtyArt.add(file); live?.removed.delete(file); await decode()
-      change(d => { d.art = { ...d.art, origins: { ...d.art?.origins, [o.name]: r.origin } }; d.effects = { ...d.effects, [o.name]: { id, length: o.length || r.length, drawings: r.n, scale: o.scale, ...(wraps && { body: idle && !o.plain ? 'idle' : 'plain' }), ...(o.palette && { palette: o.palette }) } } })
+      change(d => { d.art = { ...d.art, origins: { ...d.art?.origins, [o.name]: r.origin } }; d.effects = { ...d.effects, [o.name]: { id, length: o.length || r.length, drawings: r.n, scale: o.scale, ...(wraps && { body: idle && !o.plain ? 'idle' : 'plain' }), ...(o.palette && { palette: o.palette }), ...(Object.keys(o.set).length && { options: { ...o.set } }) } } })
       status(`Added ${o.name}`)
     }
-    box.append(h('h2', {}, m.name), cv, h('p', {}, m.desc), facts,
+    box.append(...[h('h2', {}, m.name), cv, h('p', {}, m.desc), facts,
       h('div', { class: 'fields' }, number('fxn', 'Drawings', o.drawings || usual, v => { o.drawings = clamp(Math.round(v), 1, 120); make() }, { min: 1, hint: 'More is smoother and makes a wider file' }), number('fxl', 'Game frames', o.length || Math.round(m.duration * 60), v => { o.length = clamp(Math.round(v), 1, 600); make() }, { min: 1, hint: '60 is one second' }), choose('fxs', 'Pixel size', o.scale, [[1, 'Single'], [2, 'Double']], v => { o.scale = Number(v); make() }), words('fxname', 'Name in your art', o.name, v => { o.name = v.trim() })),
+      controls.length ? h('div', { class: 'fields' }, controls.map(c => c.kind === 'yes' ? tick('fxo_' + c.key, c.label, o.set[c.key] ?? c.value, v => pick(c, v)) : c.kind === 'text' ? words('fxo_' + c.key, c.label, o.set[c.key] ?? c.value, v => pick(c, v.slice(0, 24))) : number('fxo_' + c.key, c.label, o.set[c.key] ?? c.value, v => pick(c, clamp(c.step === 1 ? Math.round(v) : v, c.min, c.max)), { min: c.min, max: c.max, step: c.step, hint: c.key === 'seed' ? 'Same effect, drawn a little differently' : `${c.min} to ${c.max}` }))) : null,
+      controls.some(c => c.key === 'seed') ? h('div', {}, h('button', { onclick: () => { o.set.seed = (o.set.seed ?? m.options.seed) % 9999 + 1; side.replaceChildren(detail()) } }, 'Another variation')) : null,
       wraps ? h('p', { class: 'note' }, idle ? 'This effect wraps a body, and some of these paint the body too. It uses your first idle drawing and its origin.' : 'This effect wraps a body, and some of these paint the body too. It uses a plain figure now. Add your idle strip in Art to fit it to your fighter.') : null,
       idle ? tick('fxi', 'Fit my idle drawing', !o.plain, v => { o.plain = !v; make() }) : null,
       tick('fxb', 'Preview on a bright background', o.bright, v => { o.bright = v }),
       base?.every?.(c => /^#[0-9a-f]{6}$/i.test(c)) ? h('div', {}, h('div', { class: 'swatch' }, base.map((c, i) => h('label', {}, i ? i === base.length - 1 ? 'Bright' : '\u00a0' : 'Dark', h('input', { type: 'color', 'aria-label': `Color ${i + 1}`, value: (o.palette || base)[i], onchange: e => { o.palette = [...(o.palette || base)]; o.palette[i] = e.target.value; make() } })))), h('button', { style: 'margin-top:8px', onclick: () => { o.palette = null; side.replaceChildren(detail()) } }, 'Original colors')) : null,
-      h('div', { class: 'row' }, h('button', { class: 'go', onclick: add }, 'Add to this fighter')))
+      h('div', { class: 'row' }, h('button', { class: 'go', onclick: add }, 'Add to this fighter'))].filter(Boolean))
     return box
   }
 }
