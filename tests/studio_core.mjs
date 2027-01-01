@@ -72,6 +72,13 @@ assert.deepEqual(own.errors, []); assert.equal(Buffer.from(own.files.get('script
     const m = lib.meta(id), n = Math.round(m.duration * m.fps), a = fx.renderEffect(lib, id, { drawings: n, crop: false }), b = renderFrames(await loadEffect(id), { bg: 'none', actor: false, fps: n / m.duration })
     for (const i of [0, n >> 1, n - 1]) for (let y = 0; y < b.h; y++) assert.deepEqual(a.data.subarray((y * a.w + i * b.w) * 4, (y * a.w + (i + 1) * b.w) * 4), b.frames[i].clear.subarray(y * b.w * 4, (y + 1) * b.w * 4), id)
   }
+  // An effect that wraps a body takes the fighter's own drawing. Reading the plain figure back from a picture gives the same body, and a large body is never cut off.
+  const wraps = lib.ids.filter(lib.body), stock = lib.core().stockActor(2), pic = { w: 24, h: 38, data: new Uint8ClampedArray(stock.pixels.buffer.slice(0)) }, same = fx.bodyFrom(pic, [12, 38]); assert.equal(wraps.length, 37); assert.deepEqual([same.y, same.h, same.chest[1]], [stock.y, stock.h, stock.chest[1]]); for (let y = 0; y < same.h; y++) for (let x = 0; x < same.w; x++) { const i = y * same.w + x, j = y * 24 + x + same.x - stock.x; assert.equal(same.pixels[i], stock.pixels[j]); assert.equal(same.mask.data[i], stock.mask.data[j]) } assert(!lib.body('impacts/hit-spark'))
+  const twice = { w: 48, h: 76, data: new Uint8ClampedArray(48 * 76 * 4) }; for (let y = 0; y < 76; y++) for (let x = 0; x < 48; x++) for (let k = 0; k < 4; k++) twice.data[(y * 48 + x) * 4 + k] = pic.data[((y >> 1) * 24 + (x >> 1)) * 4 + k]
+  assert.deepEqual(fx.bodyFrom(twice, [24, 76], 2), same); assert.equal(fx.bodyFrom({ w: 2, h: 2, data: new Uint8ClampedArray(16) }, [1, 1]), null)
+  const block = { w: 90, h: 120, data: new Uint8ClampedArray(90 * 120 * 4).fill(255) }, big = fx.bodyFrom(block, [45, 120])
+  for (const id of wraps) assert(fx.renderEffect(lib, id, { drawings: 4, body: big }).data.some(v => v), id)
+  const ice = fx.renderEffect(lib, 'status/frozen', { drawings: 4, body: big }); assert(ice.frame >= 90 && ice.h >= 120, `${ice.frame} x ${ice.h}`)
   // A cropped, doubled strip keeps its pivot on the same pixel, and reaches the game as a hit effect.
   const one = fx.renderEffect(lib, 'impacts/hit-spark', { drawings: 6 }), two = fx.renderEffect(lib, 'impacts/hit-spark', { drawings: 6, scale: 2 }); assert.deepEqual([two.frame, two.h, ...two.origin], [one.frame, one.h, ...one.origin].map(v => v * 2))
   assert.throws(() => fx.renderEffect(lib, 'impacts/hit-spark', { options: { constructor: 1 } })); assert(fx.effectName('Bad Name')); assert(fx.effectName('idle', ['idle'])); assert(!fx.effectName('fx_hit'))

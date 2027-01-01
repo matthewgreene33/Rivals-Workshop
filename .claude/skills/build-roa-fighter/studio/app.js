@@ -408,12 +408,19 @@ function effectsTab() {
     h('div', { class: 'cols two fx' }, h('section', { class: 'panel stack' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('input', { type: 'search', 'aria-label': 'Search effects', placeholder: 'Search, such as slash, ice or smoke', value: o.find, oninput: e => { o.find = e.target.value; show() } })), h('div', {}, h('select', { 'aria-label': 'Kind', onchange: e => { o.group = e.target.value; show() } }, ['', ...groups].map(g => h('option', { value: g, selected: g === o.group }, g || 'Every kind')))), count), list), side),
     mine.length ? h('section', { class: 'panel' }, h('h2', {}, 'In this fighter'), h('ul', {}, mine.map(([n, e]) => h('li', {}, h('b', {}, n), ` · ${library.ids.includes(e.id) ? library.meta(e.id).name : e.id} · ${e.length} frames`))), h('p', { class: 'note' }, 'Remove one in Art. PixelFX is free to use under the MIT license, Copyright (c) 2026 Patch and Hugo Duprez. Credit it on your Workshop page.')) : null)
 
+  // The fighter's own first idle drawing, for effects that wrap a body.
+  function idleBody() {
+    const own = images.get('idle'); if (!own) return null
+    const c = surface(own.w, own.h), x = c.getContext('2d'); x.drawImage(own.img, 0, 0, own.w, own.h, 0, 0, own.w, own.h)
+    return bodyFrom(x.getImageData(0, 0, own.w, own.h), project.art?.origins?.idle || project.art?.origins?.default || [Math.floor(own.w / 2), own.h - 1], o.scale)
+  }
   function detail() {
-    const id = o.id, m = library.meta(id), base = m.options.palette, usual = usualDrawings(m)
+    const id = o.id, m = library.meta(id), base = m.options.palette, usual = usualDrawings(m), wraps = library.body(id), idle = wraps && images.has('idle')
+    const options = () => ({ drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {}, body: idle && !o.plain ? idleBody() : null })
     const cv = h('canvas', { class: 'stage', style: 'height:300px;object-fit:contain' }), facts = h('p', { class: 'note' }), box = h('section', { class: 'panel stack' })
     let made, t0 = performance.now(), wait
     const make = () => { clearTimeout(wait); wait = setTimeout(() => {
-      try { made = renderEffect(library, id, { drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {} }) } catch (e) { return status(e.message) }
+      try { made = renderEffect(library, id, options()) } catch (e) { return status(e.message) }
       if (o.length) made.length = o.length
       const c = surface(made.w, made.h); c.getContext('2d').putImageData(new ImageData(made.data, made.w, made.h), 0, 0); made.c = c; cv.width = made.frame; cv.height = made.h; 
       facts.textContent = `${made.frame} × ${made.h} pixels, ${made.n} drawings, ${made.length} game frames${made.loop ? ', repeats' : ''}.`; facts.className = 'note' + (made.w > WIDE ? ' warn' : ''); if (made.w > WIDE) facts.textContent += ` The strip is ${made.w} pixels wide, which some computers cannot load. Use fewer drawings.`
@@ -422,13 +429,15 @@ function effectsTab() {
     requestAnimationFrame(loop); make()
     const add = async () => {
       const bad = effectName(o.name, [...Object.keys(ANIMS), ...SLOTS, ...Object.keys(UI_IMAGES), ...images.keys()]); if (bad) return status(bad)
-      const r = renderEffect(library, id, { drawings: o.drawings || usual, scale: o.scale, options: o.palette ? { palette: o.palette } : {} }), file = `${o.name}_strip${r.n}.png`
+      const r = renderEffect(library, id, options()), file = `${o.name}_strip${r.n}.png`
       art.set(file, await png(r, deflate)); live?.dirtyArt.add(file); live?.removed.delete(file); await decode()
-      change(d => { d.art = { ...d.art, origins: { ...d.art?.origins, [o.name]: r.origin } }; d.effects = { ...d.effects, [o.name]: { id, length: o.length || r.length, drawings: r.n, scale: o.scale, ...(o.palette && { palette: o.palette }) } } })
+      change(d => { d.art = { ...d.art, origins: { ...d.art?.origins, [o.name]: r.origin } }; d.effects = { ...d.effects, [o.name]: { id, length: o.length || r.length, drawings: r.n, scale: o.scale, ...(wraps && { body: idle && !o.plain ? 'idle' : 'plain' }), ...(o.palette && { palette: o.palette }) } } })
       status(`Added ${o.name}`)
     }
     box.append(h('h2', {}, m.name), cv, h('p', {}, m.desc), facts,
       h('div', { class: 'fields' }, number('fxn', 'Drawings', o.drawings || usual, v => { o.drawings = clamp(Math.round(v), 1, 120); make() }, { min: 1, hint: 'More is smoother and makes a wider file' }), number('fxl', 'Game frames', o.length || Math.round(m.duration * 60), v => { o.length = clamp(Math.round(v), 1, 600); make() }, { min: 1, hint: '60 is one second' }), choose('fxs', 'Pixel size', o.scale, [[1, 'Single'], [2, 'Double']], v => { o.scale = Number(v); make() }), words('fxname', 'Name in your art', o.name, v => { o.name = v.trim() })),
+      wraps ? h('p', { class: 'note' }, idle ? 'This effect wraps a body, and some of these paint the body too. It uses your first idle drawing and its origin.' : 'This effect wraps a body, and some of these paint the body too. It uses a plain figure now. Add your idle strip in Art to fit it to your fighter.') : null,
+      idle ? tick('fxi', 'Fit my idle drawing', !o.plain, v => { o.plain = !v; make() }) : null,
       tick('fxb', 'Preview on a bright background', o.bright, v => { o.bright = v }),
       base?.every?.(c => /^#[0-9a-f]{6}$/i.test(c)) ? h('div', {}, h('div', { class: 'swatch' }, base.map((c, i) => h('label', {}, i ? i === base.length - 1 ? 'Bright' : '\u00a0' : 'Dark', h('input', { type: 'color', 'aria-label': `Color ${i + 1}`, value: (o.palette || base)[i], onchange: e => { o.palette = [...(o.palette || base)]; o.palette[i] = e.target.value; make() } })))), h('button', { style: 'margin-top:8px', onclick: () => { o.palette = null; side.replaceChildren(detail()) } }, 'Original colors')) : null,
       h('div', { class: 'row' }, h('button', { class: 'go', onclick: add }, 'Add to this fighter')))

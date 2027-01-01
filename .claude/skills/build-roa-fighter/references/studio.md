@@ -24,6 +24,8 @@ Run from the skill folder. Outputs must be new paths.
 
 The Effects tab holds all 244 PixelFX effects. The creator searches, recolors, sets the length and adds one. It becomes an ordinary strip in art/, then can be chosen on a hitbox as its hit effect or on a projectile as its picture. Add one for the creator only when they ask. Written out, a hitbox uses `"HG_VISUAL_EFFECT": {"effect":"fx_hit"}` and the strip is art/fx_hit_stripN.png. The build writes the `hit_fx_create` line and the credit.
 
+37 of them wrap a body, such as Frozen and Dissolve burn, and some paint the body into the strip. With an idle strip loaded, the tab fits them to its first drawing and origin. Without one they use PixelFX's plain figure, and the tab says so. `effects.fx_name.body` records `idle` or `plain`. Add the effect again after the idle changes.
+
 ## Copying an official move
 
 A copied jab brings the whole Jab 1, 2, 3 string, with a stop after each jab until attack is pressed. The page lists what the published record does not say or could not be carried over. Read that list to the creator instead of guessing the missing values.

@@ -37,6 +37,9 @@ const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn(
     // Find an effect, recolor it, add it, and use it on a hitbox and a projectile.
     await tab(p, 'effects'); await p.fill('[aria-label="Search effects"]', 'hit spark'); await p.click('.picks button:text-is("Hit spark")'); await p.waitForSelector('text=game frames'); await p.fill('[aria-label="Color 3"]', '#22cc88'); await set(p, 'fxn', 6); await set(p, 'fxname', 'fx_hit')
     await p.click('text=Add to this fighter'); await p.waitForSelector('h2:text("In this fighter")')
+    // An effect that wraps a body uses the loaded idle, and can go back to the plain figure.
+    await p.fill('[aria-label="Search effects"]', 'frozen'); await p.click('.picks button:text-is("Frozen")'); await p.waitForSelector('text=first idle drawing'); await until(async () => /pixels/.test(await p.textContent('.fx canvas ~ .note')), 'body effect')
+    await p.click('text=Add to this fighter'); await p.click('text=Fit my idle drawing'); await set(p, 'fxname', 'fx_plain'); await p.click('text=Add to this fighter'); await p.waitForSelector('.fx ~ section :text("fx_plain")')
     await tab(p, 'moves'); await p.selectOption('[data-id=bvfx]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bvfx]') === 'fx_hit', 'hit effect')
     await p.click('text=Duplicate'); await p.click('text=This is a projectile'); await p.selectOption('[data-id=bart]', 'fx_hit'); await until(async () => await p.inputValue('[data-id=bart]') === 'fx_hit', 'projectile picture')
     await tab(p, 'build'); await p.waitForSelector('button.go:not([disabled])')
