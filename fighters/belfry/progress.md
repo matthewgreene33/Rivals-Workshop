@@ -3,7 +3,7 @@
 a new idea full original. something that would fit in Rivals
 
 Current step · 1 Concept
-Next · Ask where the jab sends people and how hard. That question is already with the creator. After it, continue with the other attacks.
+Next · Ask what Belfry's dash attack does.
 Last tested build · none
 Unverified · all in-game behavior
 
@@ -61,3 +61,5 @@ Keep one current step and one next action. Mark blocked game checks pending.
 - Jab: 3 frames of startup, set by the creator, so it first hits on frame 4. 
 - Jab: 3 percent damage, set by the creator. Recovery 12 frames, set by the creator. Active 2 frames, set by the creator. Timing entered, 17 frames in total. Knockback is open.
 - Jab reach, in the creator's words: "full body width out". Hitbox placed at head height, x 42, y -42, 42 wide, 26 tall, so it ends one body width past Belfry's front. Assistant's assumptions, told to them: body width 42, the most common in the cast, and the box's height.
+
+- Jab knockback: creator said "normal jab", then "etalus jab3". Applied main hit angle 361, base 8, scaling 0.55 from bundled Academy 2.1.5.6 data. Preserved damage, timing and hitbox; hitpause remains undecided. Not game tested.
