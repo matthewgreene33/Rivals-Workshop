@@ -3,7 +3,7 @@
 a new idea full original. something that would fit in Rivals
 
 Current step · 1 Concept
-Next · Ask what Belfry's dash attack does.
+Next · Resume with the creator on side special. Neutral special already has a draft.
 Last tested build · none
 Unverified · all in-game behavior
 
@@ -63,3 +63,7 @@ Keep one current step and one next action. Mark blocked game checks pending.
 - Jab reach, in the creator's words: "full body width out". Hitbox placed at head height, x 42, y -42, 42 wide, 26 tall, so it ends one body width past Belfry's front. Assistant's assumptions, told to them: body width 42, the most common in the cast, and the box's height.
 
 - Jab knockback: creator said "normal jab", then "etalus jab3". Applied main hit angle 361, base 8, scaling 0.55 from bundled Academy 2.1.5.6 data. Preserved damage, timing and hitbox; hitpause remains undecided. Not game tested.
+
+## Ground and air design pass
+
+Short regular jumps with multiple air jumps. In the air, the wings stay open and flap. Attacks interrupt the wingbeat, then return to flapping. Fold into the bell silhouette only on grounded recovery or rest. Creator delegated down strong and all five aerials. Specials reserved for creator. See fighter.json actions for frame drafts. KO numbers target midweights before Echo, uncharged. No in-game tests. Check short-hop landing windows, late dash pop-up, third-hit-only Echo and up strong jump preservation. Attack grids still pending for these moves.
