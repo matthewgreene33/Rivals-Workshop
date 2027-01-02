@@ -1,0 +1,397 @@
+{
+  "name": "Belfry",
+  "idea": "Bat Duelist: an air fighter who marks opponents with echoes that repeat the last hit in the opposite direction.",
+  "loop": "The echo hit has the opposite launch vector to the original hit, both left and right and up and down, because bat echoes bounce back. People don't get cheesed off the side of the screen by the second hit, can't be KO'd off the top easily, and can't be double spiked.",
+  "weakness": "Low weight",
+  "silhouette": "The bell: wings folded around the body like a cloak that flares at the bottom, so standing still Belfry looks like a hanging bell. Attacks snap the cloak open. In the air, the wings stay open and flap. Attacks interrupt the wingbeat, then return to flapping. Fold into the bell silhouette only on grounded recovery or rest.",
+  "stats": {
+    "dash_speed": 6,
+    "air_max_speed": 6,
+    "jump_speed": 7.2,
+    "gravity_speed": 0.44,
+    "max_fall": 9,
+    "knockback_adj": 1.3,
+    "max_djumps": 4,
+    "djump_speed": 7.2
+  },
+  "moves": {
+    "jab": {
+      "mode": "grid",
+      "role": "",
+      "action": "Quick headbutt. A single hit, pressing jab again does nothing extra.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null,
+      "grid": {
+        "attack": {
+          "AG_CATEGORY": 0,
+          "AG_SPRITE": {
+            "sprite": "jab"
+          },
+          "AG_HURTBOX_SPRITE": {
+            "sprite": "jab_hurt"
+          }
+        },
+        "windows": [
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 3,
+            "AG_WINDOW_ANIM_FRAME_START": 0,
+            "AG_WINDOW_ANIM_FRAMES": 2
+          },
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 2,
+            "AG_WINDOW_ANIM_FRAME_START": 2,
+            "AG_WINDOW_ANIM_FRAMES": 2
+          },
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 12,
+            "AG_WINDOW_ANIM_FRAME_START": 4,
+            "AG_WINDOW_ANIM_FRAMES": 2
+          }
+        ],
+        "boxes": [
+          {
+            "HG_HITBOX_TYPE": 1,
+            "HG_WINDOW": 2,
+            "HG_WINDOW_CREATION_FRAME": 0,
+            "HG_LIFETIME": 2,
+            "HG_HITBOX_X": 42,
+            "HG_HITBOX_Y": -42,
+            "HG_WIDTH": 42,
+            "HG_HEIGHT": 26,
+            "HG_SHAPE": 2,
+            "HG_PRIORITY": 1,
+            "HG_HITBOX_GROUP": 1,
+            "HG_DAMAGE": 3,
+            "HG_ANGLE": 361,
+            "HG_BASE_KNOCKBACK": 8,
+            "HG_KNOCKBACK_SCALING": 0.55,
+            "HG_BASE_HITPAUSE": 0,
+            "HG_HITPAUSE_SCALING": 0
+          }
+        ]
+      }
+    },
+    "dattack": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Slide kick through contact, 1.5 body lengths. F6–9 horizontal 12%, target ledge KO at 130% on midweights. F10–15 replaces it with a 4% combo pop-up. One hit. Recover 16f, act F32.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "ftilt": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Spin in place with unfurled wings. F7 and F11 hold for 3% each. F15 launches diagonally at 45° for 5%. Only hit three triggers Echo. Recover 12f, act F28.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "utilt": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Dip and clap wings overhead. Wide single anti-air, narrow side coverage. Echo eligible. Draft F6–9, 8%, 85°, recover 13f.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "dtilt": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Low compact leg sweep for close follow-ups. Echo eligible. Draft F5–7, 6%, 80°, low base knockback, recover 10f.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "nair": {
+      "mode": "undecided",
+      "role": "Close escape",
+      "action": "Quick spin with wings spread on both sides. F4–8, 7%, 55° primary, actionable F20, 6f landing lag. One hit, Echo eligible. Resume flapping.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": 7,
+      "angle": 55,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": 6,
+      "velocity": null
+    },
+    "fair": {
+      "mode": "undecided",
+      "role": "Forward poke",
+      "action": "Reach ahead with one foot while wings beat back. F7–10, 9%, 42° primary, actionable F25, 8f landing lag. One hit, Echo eligible. Resume flapping.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": 9,
+      "angle": 42,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": 8,
+      "velocity": null
+    },
+    "bair": {
+      "mode": "undecided",
+      "role": "Finisher",
+      "action": "Twist and snap a heel behind him, wings counterbalance. F9–11, 12%, 35° primary, actionable F31, 11f landing lag. One hit, Echo eligible. Resume flapping.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": 12,
+      "angle": 35,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": 11,
+      "velocity": null
+    },
+    "uair": {
+      "mode": "undecided",
+      "role": "Juggle",
+      "action": "Flick one wingtip in an arc above his ears. F6–9, 8%, 85° primary, actionable F22, 7f landing lag. One hit, Echo eligible. Resume flapping.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": 8,
+      "angle": 85,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": 7,
+      "velocity": null
+    },
+    "dair": {
+      "mode": "undecided",
+      "role": "Spike",
+      "action": "Kick straight down without diving. Spike airborne targets on F10–11 only. Grounded or late contact pops up at 70°. F10–14, 11%, 270° primary, actionable F34, 13f landing lag. One hit, Echo eligible. Resume flapping.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": 11,
+      "angle": 270,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": 13,
+      "velocity": null
+    },
+    "fstrong": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Plant feet and clap wings forward. Uncharged ledge KO targets 100–105% at contact and 140–150% for the short bell-shaped sonic burst. Either triggers Echo once per swing. Draft F16–19, 16% or 10%, recover 24f.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "ustrong": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Wings-out rising jump to roughly Shovel Knight full-hop height. Single overhead strike F12–19, Echo eligible. Draft 14%, straight up. Target 120% vertical KO from main floor. Actionable at apex with all air jumps preserved.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "dstrong": {
+      "mode": "undecided",
+      "role": "",
+      "action": "Simultaneous wing slam F15 on both sides, 14%, target 115% ledge KO. Waves extend one body length past wings for 9% at 30°. Either can trigger Echo once. Recover 22f.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "nspecial": {
+      "mode": "grid",
+      "role": "Places the echo mark",
+      "action": "60 frames of startup. You can aim it with the analog while the startup frames are going, a full 360 degrees, then you shoot the echolocation blast. If used in the air, you float there during that. If the blast hits them, they get the echo mark that is triggered by the next hit. Their head turns so the opponent knows where you're aiming, or can at least kind of see it. You can move the aim pretty fast. The blast reaches 1.3x the size of Julesvale stage, about 749 pixels. The blast is a circle the size of a fighter and travels at the speed of Zetterburn's fireball. The mark is permanent until they hit or parry you. The echo hits the moment the original hitstun ends. It saves how many frames of hitstun the original hit would do, and the opposite vector, and it fires at that time and vector even if more hits are done. The echo is equal to the original hit in damage and knockback. You can act again 16 frames after the blast fires. The blast itself does 7 percent and light backwards knockback.",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null,
+      "grid": {
+        "attack": {
+          "AG_CATEGORY": 2,
+          "AG_SPRITE": {
+            "sprite": "nspecial"
+          },
+          "AG_HURTBOX_SPRITE": {
+            "sprite": "nspecial_hurt"
+          },
+          "AG_AIR_SPRITE": {
+            "sprite": "nspecial"
+          },
+          "AG_HURTBOX_AIR_SPRITE": {
+            "sprite": "nspecial_hurt"
+          }
+        },
+        "windows": [
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 60,
+            "AG_WINDOW_ANIM_FRAME_START": 0,
+            "AG_WINDOW_ANIM_FRAMES": 2
+          },
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 1,
+            "AG_WINDOW_ANIM_FRAME_START": 2,
+            "AG_WINDOW_ANIM_FRAMES": 1
+          },
+          {
+            "AG_WINDOW_TYPE": 0,
+            "AG_WINDOW_LENGTH": 15,
+            "AG_WINDOW_ANIM_FRAME_START": 3,
+            "AG_WINDOW_ANIM_FRAMES": 2
+          }
+        ],
+        "boxes": []
+      }
+    },
+    "fspecial": {
+      "mode": "undecided",
+      "role": "",
+      "action": "",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "uspecial": {
+      "mode": "undecided",
+      "role": "",
+      "action": "",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "dspecial": {
+      "mode": "undecided",
+      "role": "",
+      "action": "",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    },
+    "taunt": {
+      "mode": "undecided",
+      "role": "",
+      "action": "",
+      "response": "",
+      "timing": null,
+      "poses": null,
+      "box": null,
+      "damage": null,
+      "angle": null,
+      "base": null,
+      "growth": null,
+      "pause": null,
+      "landing": null,
+      "velocity": null
+    }
+  }
+}
