@@ -14,7 +14,7 @@ Paste this to start:
 
 If the assistant cannot run the tools, it can edit `progress.md` and `fighter.json` directly, or keep a list of decisions to add later.
 
-**Open question: what should Belfry's dash attack do?**
+**Open question: what should Belfry's side special do?**
 
 ## Decided
 
@@ -33,7 +33,7 @@ If the assistant cannot run the tools, it can edit `progress.md` and `fighter.js
 ## Still open
 
 - Jab hitpause
-- Every attack other than the jab and neutral B
+- Side, up and down specials. Ground moves and five aerials have design drafts in fighter.json awaiting implementation and testing.
 - A number for the blast's light knockback, and the fireball speed, to be measured in Practice
 - Body width, short hop, fast fall and the finer movement details
 - Whether the mark survives losing a stock
