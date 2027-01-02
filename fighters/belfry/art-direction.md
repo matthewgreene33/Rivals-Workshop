@@ -19,3 +19,7 @@ Reference, approved by the creator: concept/belfry-sketch-2.png ("yeah i like th
 ## Open decisions
 
 Final game canvas and hurtbox width. Standing height is 59 px at game size without ears. Sketch 2 is about 74, so scale game sprites down to match.
+
+## Airborne silhouette
+
+Creator: “he shouldn't have the wing coat because he should be flapping”. In the air, the wings stay open and flap. Attacks interrupt the wingbeat, then return to flapping. Fold into the bell silhouette only on grounded recovery or rest.
